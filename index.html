@@ -2401,6 +2401,22 @@
         </svg>`;
     }
 
+    function isAndroidLikeTTS() {
+      return /Android/i.test(navigator.userAgent || "");
+    }
+
+    function calibrateAndroidPitch(gender, basePitch) {
+      if (!isAndroidLikeTTS()) return basePitch;
+      // Perlebar kontras nada khusus di Android (HP/IFP) sambil menjaga selisih unik tiap tokoh
+      if (gender === "male") {
+        // Rentang desktop 0.86..1.00 dipetakan ke 0.75..0.88 (suara pria tegas & beda antar tokoh)
+        return Number(Math.max(0.72, Math.min(0.89, 0.75 + (basePitch - 0.86) * 0.9)).toFixed(2));
+      } else {
+        // Rentang desktop 0.98..1.09 dipetakan ke 1.13..1.25 (suara wanita jelas & beda antar tokoh)
+        return Number(Math.max(1.12, Math.min(1.26, 1.13 + (basePitch - 0.98) * 1.05)).toFixed(2));
+      }
+    }
+
     function getPinnedVoiceByGender(gender, slot = 0) {
       loadBrowserVoices();
       // Urutkan agar suara Neural / Online (Edge/Chrome) selalu berada di posisi teratas
@@ -2412,17 +2428,27 @@
         return score(b) - score(a);
       });
 
-      const maleRegex = /\b(andrew|brian|guy|christopher|eric|steffan|roger|daniel|david|mark|alex|ryan|william|liam|james|george|thomas|male)\b/i;
-      const femaleRegex = /\b(ava|aria|jenny|emma|michelle|ana|sonia|libby|samantha|victoria|karen|moira|tessa|zira|google us english|female)\b/i;
+      const maleRegex = /\b(andrew|brian|guy|christopher|eric|steffan|roger|daniel|david|mark|alex|ryan|william|liam|james|george|thomas|male|uk english male|en-gb-x-rjs|en-gb-x-gbd|en-us-x-tpd|en-us-x-iom|en-us-x-sfg)\b/i;
+      const femaleRegex = /\b(ava|aria|jenny|emma|michelle|ana|sonia|libby|samantha|victoria|karen|moira|tessa|zira|google us english|female|uk english female|en-us-x-tpf|en-us-x-iob|en-gb-x-gba|en-gb-x-gbc)\b/i;
 
       if (gender === "male") {
         const malePool = sorted.filter((v) => maleRegex.test(v.name) && !femaleRegex.test(v.name));
         if (malePool.length > 0) return malePool[slot % malePool.length];
+        // Khusus Android (HP/IFP) jika tidak ada nama karakter: pisahkan pria ke aksen Inggris (en-GB / en-AU)
+        if (isAndroidLikeTTS()) {
+          const ukAuVoices = sorted.filter((v) => /^en[-_](GB|AU)/i.test(v.lang || ""));
+          if (ukAuVoices.length > 0) return ukAuVoices[slot % ukAuVoices.length];
+        }
         const fallbackMale = sorted.filter((v) => !femaleRegex.test(v.name));
         return fallbackMale[slot % Math.max(1, fallbackMale.length)] || sorted[0] || null;
       } else {
         const femalePool = sorted.filter((v) => femaleRegex.test(v.name) && !maleRegex.test(v.name));
         if (femalePool.length > 0) return femalePool[slot % femalePool.length];
+        // Khusus Android (HP/IFP) jika tidak ada nama karakter: pisahkan wanita ke aksen Amerika (en-US)
+        if (isAndroidLikeTTS()) {
+          const usVoices = sorted.filter((v) => /^en[-_]US/i.test(v.lang || ""));
+          if (usVoices.length > 0) return usVoices[slot % usVoices.length];
+        }
         const fallbackFemale = sorted.filter((v) => !maleRegex.test(v.name));
         return fallbackFemale[slot % Math.max(1, fallbackFemale.length)] || sorted[0] || null;
       }
@@ -2442,7 +2468,7 @@
         if (cleanName === key || wordBoundary.test(cleanName)) {
           return {
             voice: getPinnedVoiceByGender(cfg.gender, cfg.voiceSlot),
-            pitch: cfg.pitch,
+            pitch: calibrateAndroidPitch(cfg.gender, cfg.pitch),
           };
         }
       }
@@ -2452,7 +2478,7 @@
         const locked = EXTRA_SPEAKER_VOICES[cleanName];
         return {
           voice: getPinnedVoiceByGender(locked.gender, locked.voiceSlot),
-          pitch: locked.pitch,
+          pitch: calibrateAndroidPitch(locked.gender, locked.pitch),
         };
       }
 
@@ -2463,13 +2489,13 @@
         const pitch = slot === 0 ? 1.04 : 1.09;
         extraFemaleSlot++;
         if (cleanName) EXTRA_SPEAKER_VOICES[cleanName] = { gender: "female", voiceSlot: slot, pitch };
-        return { voice: getPinnedVoiceByGender("female", slot), pitch };
+        return { voice: getPinnedVoiceByGender("female", slot), pitch: calibrateAndroidPitch("female", pitch) };
       } else {
         const slot = extraMaleSlot % 2;
         const pitch = slot === 0 ? 0.96 : 0.91;
         extraMaleSlot++;
         if (cleanName) EXTRA_SPEAKER_VOICES[cleanName] = { gender: "male", voiceSlot: slot, pitch };
-        return { voice: getPinnedVoiceByGender("male", slot), pitch };
+        return { voice: getPinnedVoiceByGender("male", slot), pitch: calibrateAndroidPitch("male", pitch) };
       }
     }
 
@@ -2582,13 +2608,15 @@
         }
       }
 
-      // Batasi agar tetap berada dalam rentang suara manusia yang nyaman
-      dynamicPitch = Math.min(1.25, Math.max(0.82, dynamicPitch));
+      // Batasi agar tetap berada dalam rentang suara manusia yang nyaman (izinkan 0.72 di Android)
+      const minPitchBound = isAndroidLikeTTS() ? 0.72 : 0.82;
+      const maxPitchBound = isAndroidLikeTTS() ? 1.32 : 1.25;
+      dynamicPitch = Math.min(maxPitchBound, Math.max(minPitchBound, dynamicPitch));
 
       // Simpan referensi utterance di window agar tidak terhapus Garbage Collector di browser HP
       window._currentTtsUtterance = new SpeechSynthesisUtterance(spokenText);
       const utter = window._currentTtsUtterance;
-      utter.lang = "en-US";
+      utter.lang = (voice && voice.lang) ? voice.lang : "en-US";
       utter.volume = 1.0;
       utter.rate = hasSpellingPattern
         ? (speechSpeedMode === "slow" ? 0.48 : 0.80)
