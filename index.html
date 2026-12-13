@@ -1289,11 +1289,16 @@
           <div class="flex flex-wrap items-center justify-between gap-3 border-b pb-4">
             <div>
               <h2 class="text-lg font-extrabold text-slate-900">🚨 Log Pelanggaran Mode Fokus (Seluruh Aplikasi)</h2>
-              <p class="text-xs text-slate-500">Siswa dengan 3/3 pelanggaran otomatis terkunci. Klik <b>Reset ke 2/3</b> untuk membuka kunci (kesempatan terakhir 1x).</p>
+              <p class="text-xs text-slate-500">Siswa dengan 3/3 pelanggaran otomatis terkunci. Klik <b>Reset ke 2/3</b> untuk membuka kunci (kesempatan terakhir 1x), atau <b>Hapus Log</b> untuk membersihkan catatan.</p>
             </div>
-            <button onclick="loadViolations(true)" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold shadow-sm">
-              🔄 Muat Ulang Data
-            </button>
+            <div class="flex flex-wrap items-center gap-2">
+              <button onclick="clearAllViolations()" id="btnClearAllViolations" class="hidden px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold shadow-sm transition">
+                🗑️ Hapus Semua Log
+              </button>
+              <button onclick="loadViolations(true)" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold shadow-sm transition">
+                🔄 Muat Ulang Data
+              </button>
+            </div>
           </div>
           <div id="violationsListContainer" class="space-y-3"></div>
         </div>
@@ -4328,6 +4333,7 @@
 
       // 6. WORKSHEET / LATIHAN MANDIRI
       if (b.type === "latihan") {
+        if (!b.uid) b.uid = `ws_blk_${blockIdx}`;
         const isGuruKeyVisible = Boolean(window.guruRevealAnswerKeys?.[b.uid]);
         const isStudentKeyAllowed = Boolean(b.revealKeyToStudent);
         const canSeeKey = currentRole === "guru" ? isGuruKeyVisible : isStudentKeyAllowed;
@@ -4376,67 +4382,6 @@
                 ${isStudentAnsShown ? "🔼 Sembunyikan Jawaban Saya" : "👁️ Lihat Jawaban Saya"}
               </button>
               ${groupMembersLine}
-            </div>
-          `;
-        } else if (currentRole === "siswa" && !isStudentSubmitted) {
-          const kelasVal = Number(currentUnitData?.kelas || document.getElementById("selectKelas")?.value || 7);
-          const modeState = window.worksheetWorkModeState?.[b.uid] || { mode: "individu", memberIds: [] };
-          const isKelompokMode = modeState.mode === "kelompok";
-          const wsTaskMeta = { unit_id: currentUnitData?.id, eval_type: "latihan_buku", exercise_uid: b.uid };
-          const wsTaskKey = `${kelasVal}_${wsTaskMeta.unit_id || ""}_latihan_buku_${b.uid}`;
-          const classmates = window.classmatesCacheByKelas?.[kelasVal] || [];
-          const doneUserIds = window.submittedUsersByTaskKey?.[wsTaskKey] || [];
-          const activeLockedIds = window.activeLockedUsersByTaskKey?.[wsTaskKey] || [];
-          const myIdent = getLoggedInStudentIdentity();
-
-          if (!Array.isArray(window.submittedUsersByTaskKey?.[wsTaskKey])) {
-            ensureClassmatesLoaded(kelasVal, wsTaskMeta).then(() => renderBlocks());
-          }
-
-          const memberCheckboxesHtml = classmates
-            .filter((s) => String(s.username || "") !== String(myIdent.username || "") && String(s.id || "") !== String(myIdent.user_id || ""))
-            .map((s) => {
-              const isAlreadyDone = doneUserIds.includes(String(s.id));
-              const isLockedInOtherGroup = !isAlreadyDone && activeLockedIds.includes(String(s.id));
-              const isDisabled = isAlreadyDone || isLockedInOtherGroup;
-              const checked = !isDisabled && (modeState.memberIds || []).includes(String(s.id)) ? "checked" : "";
-              const statusSuffix = isAlreadyDone
-                ? " (Sudah Selesai)"
-                : isLockedInOtherGroup
-                ? " (Di Kelompok Lain)"
-                : "";
-              return `<label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-xs font-bold ${
-                isDisabled
-                  ? "bg-slate-100 border-slate-200 text-slate-400 cursor-not-allowed line-through"
-                  : "bg-white border-indigo-200 text-slate-700 cursor-pointer hover:bg-indigo-50"
-              }" title="${isDisabled ? "Siswa ini sudah tercatat di kelompok lain atau sudah selesai" : ""}">
-                <input type="checkbox" ${checked} ${isDisabled ? "disabled" : ""} onchange="toggleWorksheetGroupMember('${b.uid}', '${s.id}', this.checked)" class="rounded text-indigo-600" />
-                <span>${s.full_name}${statusSuffix}</span>
-              </label>`;
-            })
-            .join("");
-
-          studentScoreHeader = `
-            <div class="mb-4 p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5">
-              <div class="flex flex-wrap items-center justify-between gap-2">
-                <span class="text-xs font-extrabold text-slate-700">📌 Mode Pengerjaan:</span>
-                <div class="inline-flex rounded-xl bg-white p-1 border border-slate-200 gap-1">
-                  <button type="button" onclick="setWorksheetWorkMode('${b.uid}', 'individu')" class="px-3 py-1 rounded-lg text-xs font-extrabold transition ${
-                    !isKelompokMode ? "bg-indigo-600 text-white" : "text-slate-600 hover:bg-slate-100"
-                  }">👤 Individu</button>
-                  <button type="button" onclick="setWorksheetWorkMode('${b.uid}', 'kelompok')" class="px-3 py-1 rounded-lg text-xs font-extrabold transition ${
-                    isKelompokMode ? "bg-indigo-600 text-white" : "text-slate-600 hover:bg-slate-100"
-                  }">👥 Kelompok</button>
-                </div>
-              </div>
-              ${
-                isKelompokMode
-                  ? `<div class="pt-2 border-t border-slate-200 space-y-1.5">
-                      <p class="text-[11px] font-bold text-indigo-800">Centang anggota kelompokmu (nilai & status selesai otomatis dibagikan ke akun masing-masing):</p>
-                      <div class="flex flex-wrap gap-1.5 max-h-36 overflow-y-auto">${memberCheckboxesHtml || '<span class="text-xs text-slate-400 italic">Memuat daftar teman sekelas...</span>'}</div>
-                    </div>`
-                  : ""
-              }
             </div>
           `;
         }
@@ -4569,10 +4514,19 @@
           })
           .join("");
 
+        const isTopGroupActive = Boolean(document.querySelector(".ev-collab-widget .ev-group-toggle")?.checked);
+        const combinedCollabName =
+          document.querySelector(".ev-collab-widget .ev-active-submitter-label")?.innerText?.trim() ||
+          localStorage.getItem("school_app_student_name") ||
+          "Siswa";
+        const submitBtnLabel = isTopGroupActive
+          ? `✅ Kumpulkan Jawaban Kelompok (${combinedCollabName})`
+          : `✅ Kumpulkan Jawaban Worksheet (Individu)`;
+
         const submitBtn =
           currentRole === "siswa" && !isStudentSubmitted
-            ? `<button onclick="kumpulkanLatihanBuku('${b.uid}', this)" class="mt-5 px-6 py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs shadow-md">
-                ✅ Kumpulkan Jawaban Worksheet
+            ? `<button id="btn_submit_ws_${b.uid}" onclick="kumpulkanLatihanBuku('${b.uid}', this)" class="mt-5 px-6 py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs shadow-md">
+                ${submitBtnLabel}
               </button>`
             : "";
 
@@ -4786,16 +4740,19 @@
         window.classmatesCacheByKelas[k] = Array.isArray(res?.data) ? res.data : [];
         window.submittedUsersByTaskKey[taskKey] = Array.isArray(res?.submitted_user_ids) ? res.submitted_user_ids : [];
         window.activeLockedUsersByTaskKey[taskKey] = Array.isArray(res?.active_locked_user_ids) ? res.active_locked_user_ids : [];
+        window.assignedGroupByTaskKey = window.assignedGroupByTaskKey || {};
+        window.assignedGroupByTaskKey[taskKey] = res?.assigned_group_info || null;
+        if (res?.my_uid) window._resolvedMyStudentUid = String(res.my_uid);
 
         if (taskMeta.eval_type === "latihan_buku" && taskMeta.exercise_uid && Array.isArray(res?.my_saved_member_ids) && res.my_saved_member_ids.length > 0) {
           window.worksheetWorkModeState[taskMeta.exercise_uid] = {
             mode: "kelompok",
-            memberIds: res.my_saved_member_ids,
+            memberIds: res.my_saved_member_ids.map(String),
           };
         } else if (taskMeta.eval_type === "cbt" && Array.isArray(res?.my_saved_member_ids) && res.my_saved_member_ids.length > 0) {
           window.cbtWorkModeState = {
             mode: "kelompok",
-            memberIds: res.my_saved_member_ids,
+            memberIds: res.my_saved_member_ids.map(String),
           };
         }
       } catch (_) {
@@ -4811,9 +4768,24 @@
       };
     }
 
+    function updateWorksheetSubmitButtonLabel(exUid) {
+      const btn = document.getElementById(`btn_submit_ws_${exUid}`);
+      if (!btn) return;
+      const st = window.worksheetWorkModeState?.[exUid] || { mode: "individu", memberIds: [] };
+      const domChecked = document.querySelectorAll(`input[data-group-member-cb="${exUid}"]:checked`).length;
+      const countOthers = Math.max((st.memberIds || []).length, domChecked);
+      if (st.mode === "kelompok" || countOthers > 0) {
+        btn.innerText = `✅ Kumpulkan Jawaban Kelompok (${countOthers + 1} Siswa)`;
+      } else {
+        btn.innerText = `✅ Kumpulkan Jawaban Worksheet (Individu)`;
+      }
+    }
+
     async function setWorksheetWorkMode(exUid, mode) {
+      window.worksheetWorkModeState = window.worksheetWorkModeState || {};
       window.worksheetWorkModeState[exUid] = window.worksheetWorkModeState[exUid] || { mode: "individu", memberIds: [] };
       window.worksheetWorkModeState[exUid].mode = mode;
+
       const kelasVal = Number(currentUnitData?.kelas || document.getElementById("selectKelas")?.value || 7);
       const taskMeta = { unit_id: currentUnitData?.id, eval_type: "latihan_buku", exercise_uid: exUid };
 
@@ -4824,18 +4796,29 @@
           action: "sync_group_members",
           payload: { ...taskMeta, mode: "individu", member_ids: [], ...ident },
         });
+        await ensureClassmatesLoaded(kelasVal, taskMeta, true);
+      } else {
+        await ensureClassmatesLoaded(kelasVal, taskMeta, false);
+        window.worksheetWorkModeState[exUid].mode = "kelompok";
       }
-      await ensureClassmatesLoaded(kelasVal, taskMeta, true);
+
       renderBlocks();
+      updateWorksheetSubmitButtonLabel(exUid);
     }
 
     async function toggleWorksheetGroupMember(exUid, memberId, checked) {
+      window.worksheetWorkModeState = window.worksheetWorkModeState || {};
       window.worksheetWorkModeState[exUid] = window.worksheetWorkModeState[exUid] || { mode: "kelompok", memberIds: [] };
-      const set = new Set(window.worksheetWorkModeState[exUid].memberIds || []);
+      window.worksheetWorkModeState[exUid].mode = "kelompok";
+
+      const set = new Set((window.worksheetWorkModeState[exUid].memberIds || []).map(String));
       if (checked) set.add(String(memberId));
       else set.delete(String(memberId));
 
       const nextMembers = Array.from(set);
+      window.worksheetWorkModeState[exUid].memberIds = nextMembers;
+      updateWorksheetSubmitButtonLabel(exUid);
+
       const kelasVal = Number(currentUnitData?.kelas || document.getElementById("selectKelas")?.value || 7);
       const taskMeta = { unit_id: currentUnitData?.id, eval_type: "latihan_buku", exercise_uid: exUid };
       const ident = getLoggedInStudentIdentity();
@@ -4845,16 +4828,22 @@
         payload: { ...taskMeta, mode: "kelompok", member_ids: nextMembers, ...ident },
       });
 
-      if (res?.conflict) {
-        alert(res.message || "Siswa tersebut sudah dipilih oleh kelompok lain.");
+      if (!res?.success) {
+        alert(res?.message || "Gagal memperbarui anggota kelompok.");
+        set.delete(String(memberId));
+        window.worksheetWorkModeState[exUid].memberIds = Array.from(set);
         await ensureClassmatesLoaded(kelasVal, taskMeta, true);
         renderBlocks();
+        updateWorksheetSubmitButtonLabel(exUid);
         return;
       }
 
-      window.worksheetWorkModeState[exUid].memberIds = nextMembers;
-      await ensureClassmatesLoaded(kelasVal, taskMeta, true);
-      renderBlocks();
+      // Pertahankan centangan lokal tanpa merender ulang DOM agar tidak ter-reset
+      window.worksheetWorkModeState[exUid] = {
+        mode: "kelompok",
+        memberIds: nextMembers,
+      };
+      updateWorksheetSubmitButtonLabel(exUid);
     }
 
     function buildWorkModeBadgeHtml(workMode, groupMembers) {
@@ -5057,13 +5046,47 @@
         answers[Number(el.dataset.idx)] = el.value;
       });
 
-      const modeState = window.worksheetWorkModeState?.[exUid] || { mode: "individu", memberIds: [] };
-      if (modeState.mode === "kelompok" && (!modeState.memberIds || modeState.memberIds.length === 0)) {
+      const isTopGroup = Boolean(document.querySelector(".ev-collab-widget .ev-group-toggle")?.checked);
+      const selectedPeerNames = isTopGroup
+        ? Array.from(
+            new Set(
+              Array.from(document.querySelectorAll(".ev-collab-widget .ev-peer-checkbox:checked"))
+                .map((cb) => String(cb.value || "").trim())
+                .filter(Boolean)
+            )
+          )
+        : [];
+
+      if (isTopGroup && selectedPeerNames.length === 0) {
         btn.disabled = false;
-        btn.innerText = "✅ Kumpulkan Jawaban Worksheet";
-        return alert("Pilih minimal 1 anggota kelompok terlebih dahulu, atau ganti mode pengerjaan ke Individu.");
+        btn.innerText = "✅ Kumpulkan Jawaban Worksheet (Individu)";
+        return alert("Centang minimal 1 teman sekelas pada kartu 'Mode Pengerjaan Tugas & Ujian' di atas, atau matikan centang Berkelompok.");
       }
 
+      // Ambil daftar teman sekelas dari cache atau backend untuk mendapatkan user_id dari setiap nama
+      const kelasVal = Number(currentUnitData?.kelas || document.getElementById("selectKelas")?.value || 7);
+      let kelasPeers = Array.isArray(window.classmatesCacheByKelas?.[kelasVal])
+        ? window.classmatesCacheByKelas[kelasVal]
+        : [];
+      if (isTopGroup && kelasPeers.length === 0) {
+        const loaded = await ensureClassmatesLoaded(kelasVal, {
+          unit_id: currentUnitData.id,
+          eval_type: "latihan_buku",
+          exercise_uid: exUid,
+        });
+        kelasPeers = Array.isArray(loaded?.students) ? loaded.students : [];
+      }
+
+      const resolvedMemberIds = selectedPeerNames
+        .map((peerName) => {
+          const found = kelasPeers.find(
+            (p) => String(p.full_name || "").trim().toLowerCase() === peerName.toLowerCase()
+          );
+          return found?.id ? String(found.id) : "";
+        })
+        .filter(Boolean);
+
+      const effectiveMode = isTopGroup ? "kelompok" : "individu";
       const ident = getLoggedInStudentIdentity();
       const res = await callBackend("eval-service", {
         action: "submit_latihan_buku",
@@ -5071,8 +5094,9 @@
           unit_id: currentUnitData.id,
           exercise_uid: exUid,
           answers,
-          work_mode: modeState.mode,
-          group_member_ids: modeState.memberIds || [],
+          work_mode: effectiveMode,
+          group_member_ids: effectiveMode === "kelompok" ? resolvedMemberIds : [],
+          group_member_names: effectiveMode === "kelompok" ? selectedPeerNames : [],
           ...ident,
         },
       });
@@ -5081,7 +5105,10 @@
       btn.innerText = "✅ Kumpulkan Jawaban Worksheet";
 
       if (res.success) {
-        let msg = `Jawaban berhasil dikumpulkan!\nSkor Otomatis: ${res.autoScore} (${res.autoCorrectCount}/${res.autoTotalCount} benar).`;
+        const savedNamesText = Array.isArray(res.saved_names) && res.saved_names.length > 0
+          ? `\nMode: ${String(res.workMode || "individu").toUpperCase()} (${res.saved_names.join(", ")})`
+          : `\nMode: ${String(res.workMode || "individu").toUpperCase()}`;
+        let msg = `Jawaban berhasil dikumpulkan!${savedNamesText}\nSkor Otomatis: ${res.autoScore} (${res.autoCorrectCount}/${res.autoTotalCount} benar).`;
         if (res.needsManual) msg += `\nCatatan: Soal Isian/Essay menunggu koreksi manual Guru.`;
         alert(msg);
         await loadMySubmissionsForUnit(currentUnitData.id);
@@ -5090,6 +5117,53 @@
         if (res.alreadySubmitted) await loadMySubmissionsForUnit(currentUnitData.id);
       }
     }
+
+    function refreshAllWorksheetSubmitButtonsFromDOM() {
+      const widget = document.querySelector(".ev-collab-widget");
+      if (!widget) return;
+      const isGroupChecked = Boolean(widget.querySelector(".ev-group-toggle")?.checked);
+      const checkedPeers = isGroupChecked
+        ? Array.from(
+            new Set(
+              Array.from(widget.querySelectorAll(".ev-peer-checkbox:checked"))
+                .map((cb) => String(cb.value || "").trim())
+                .filter(Boolean)
+            )
+          )
+        : [];
+
+      const rawBase =
+        localStorage.getItem("school_app_student_name") ||
+        widget.querySelector(".ev-active-submitter-label")?.innerText ||
+        "Siswa";
+      const baseStudentName = String(rawBase).split("&")[0].trim() || "Siswa";
+      const combinedLabel =
+        isGroupChecked && checkedPeers.length > 0
+          ? [baseStudentName, ...checkedPeers].join(" & ")
+          : baseStudentName;
+
+      document.querySelectorAll(".ev-active-submitter-label").forEach((el) => {
+        el.innerText = combinedLabel;
+      });
+      const userNameEl = document.getElementById("loggedInUserName");
+      if (userNameEl) {
+        const kelasSuffix = userNameEl.innerText.match(/\([^)]+\)$/)?.[0] || "";
+        userNameEl.innerText = kelasSuffix ? `${combinedLabel} ${kelasSuffix}` : combinedLabel;
+      }
+
+      const btnText = isGroupChecked
+        ? `✅ Kumpulkan Jawaban Kelompok (${combinedLabel})`
+        : `✅ Kumpulkan Jawaban Worksheet (Individu)`;
+      document.querySelectorAll('[id^="btn_submit_ws_"]').forEach((btn) => {
+        if (!btn.disabled) btn.innerText = btnText;
+      });
+    }
+
+    document.addEventListener("change", (e) => {
+      if (e.target && e.target.closest(".ev-collab-widget")) {
+        setTimeout(refreshAllWorksheetSubmitButtonsFromDOM, 0);
+      }
+    });
 
     // =========================================================================
     // BANK SOAL & MODE UJIAN CBT
@@ -5951,10 +6025,25 @@
                         const dt = r.submitted_at
                           ? new Date(r.submitted_at).toLocaleString("id-ID", { dateStyle: "short", timeStyle: "short" })
                           : "-";
+                        const isGroupWork = r.work_mode === "kelompok" || (Array.isArray(r.group_members) && r.group_members.length > 1);
+                        const groupBadgeHtml = isGroupWork
+                          ? `<div class="mt-1 flex flex-wrap items-center gap-1.5">
+                              <span class="px-2 py-0.5 rounded-md bg-indigo-100 text-indigo-800 text-[10px] font-black">👥 Kelompok</span>
+                              ${
+                                Array.isArray(r.group_members) && r.group_members.length > 0
+                                  ? `<span class="text-[10px] font-semibold text-slate-500">(${r.group_members.join(", ")})</span>`
+                                  : ""
+                              }
+                            </div>`
+                          : `<div class="mt-1"><span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 text-[10px] font-bold">👤 Individu</span></div>`;
+
                         return `
                           <tr class="hover:bg-slate-50/80">
                             <td class="p-3 text-center font-bold text-slate-500">${rIdx + 1}</td>
-                            <td class="p-3 font-extrabold text-slate-800">${r.users?.full_name || "Siswa"}</td>
+                            <td class="p-3">
+                              <div class="font-extrabold text-slate-800">${r.users?.full_name || "Siswa"}</div>
+                              ${groupBadgeHtml}
+                            </td>
                             <td class="p-3 text-center font-bold text-indigo-700">${r.auto_score ?? 0}</td>
                             <td class="p-3 text-center font-black text-emerald-700 text-sm">${r.final_score ?? r.auto_score ?? 0}</td>
                             <td class="p-3 text-slate-500">${dt}</td>
@@ -7626,38 +7715,72 @@
     // Panel Pemantau Pelanggaran Guru & Reset ke 2/3
     let lastKnownViolationCount = 0;
 
+    function getSeenViolationTotal() {
+      return Number(localStorage.getItem("engliverse_seen_violation_total") || 0);
+    }
+
+    function markViolationsAsSeen(totalEvents) {
+      localStorage.setItem("engliverse_seen_violation_total", String(totalEvents));
+      const badge = document.getElementById("violationNavBadge");
+      if (badge) {
+        badge.classList.add("hidden");
+        badge.innerText = "0";
+      }
+    }
+
     async function loadViolations(showToast = false) {
       const res = await callBackend("unit-service", { action: "list_violations" });
       if (!res.success) return;
 
       const list = res.data || [];
-      const lockedOrWarned = list.filter((x) => Number(x.violation_count) > 0);
+      const totalEvents = list.reduce((acc, item) => acc + Number(item.violation_count || 0), 0);
+
+      // Jika total kejadian berkurang (karena dihapus), sinkronkan ulang batas terakhir yang dilihat
+      let seenTotal = getSeenViolationTotal();
+      if (totalEvents < seenTotal) {
+        seenTotal = totalEvents;
+        localStorage.setItem("engliverse_seen_violation_total", String(seenTotal));
+      }
+
+      const isPelanggaranTabOpen = !document.getElementById("view-pelanggaran")?.classList.contains("hidden");
       const badge = document.getElementById("violationNavBadge");
-      if (badge) {
-        if (lockedOrWarned.length > 0) {
+
+      if (isPelanggaranTabOpen) {
+        // Begitu tab Pelanggaran Fokus terbuka, hilangkan badge notifikasi
+        markViolationsAsSeen(totalEvents);
+      } else if (badge) {
+        const unreadCount = Math.max(0, totalEvents - seenTotal);
+        if (unreadCount > 0) {
           badge.classList.remove("hidden");
-          badge.innerText = String(lockedOrWarned.length);
+          badge.innerText = String(unreadCount);
         } else {
           badge.classList.add("hidden");
         }
       }
 
-      const totalEvents = list.reduce((acc, item) => acc + Number(item.violation_count || 0), 0);
       if (lastKnownViolationCount > 0 && totalEvents > lastKnownViolationCount && currentRole === "guru") {
         setSaveStatus("🚨 Pelanggaran Mode Fokus baru terdeteksi!", "error");
       }
       lastKnownViolationCount = totalEvents;
+
+      const btnClearAll = document.getElementById("btnClearAllViolations");
+      if (btnClearAll) {
+        if (list.length > 0) btnClearAll.classList.remove("hidden");
+        else btnClearAll.classList.add("hidden");
+      }
 
       const container = document.getElementById("violationsListContainer");
       if (!container) return;
 
       if (list.length === 0) {
         container.innerHTML = `<p class="text-xs text-slate-400 italic text-center py-6">Belum ada catatan pelanggaran siswa.</p>`;
+        if (showToast) setSaveStatus("Log pelanggaran kosong ✓", "ok");
         return;
       }
 
       container.innerHTML = list
         .map((item) => {
+          const safeName = item.student_name.replace(/'/g, "\\'");
           const logsHtml = (item.logs || [])
             .map(
               (lg) => `<div class="text-[11px] text-slate-700 py-1 border-b border-slate-100 last:border-0">
@@ -7677,13 +7800,18 @@
                   <h3 class="font-black text-sm text-slate-900">${item.student_name}</h3>
                   <span class="text-xs font-bold text-slate-500">• Kelas ${item.kelas}</span>
                 </div>
-                ${
-                  item.is_locked
-                    ? `<button onclick="resetStudentViolation('${item.id}', '${item.student_name.replace(/'/g, "\\'")}')" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow-sm transition">
-                        🔓 Reset Kunci (Kembalikan ke 2/3)
-                      </button>`
-                    : `<span class="text-[11px] font-bold text-slate-500">Status: Aktif (Sisa ${3 - Number(item.violation_count)}x kesempatan)</span>`
-                }
+                <div class="flex flex-wrap items-center gap-2">
+                  ${
+                    item.is_locked
+                      ? `<button onclick="resetStudentViolation('${item.id}', '${safeName}')" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow-sm transition">
+                          🔓 Reset Kunci (2/3)
+                        </button>`
+                      : `<span class="text-[11px] font-bold text-slate-500 mr-1">Status: Aktif (Sisa ${3 - Number(item.violation_count)}x kesempatan)</span>`
+                  }
+                  <button onclick="deleteStudentViolation('${item.id}', '${safeName}')" class="px-3 py-2 rounded-xl bg-rose-100 hover:bg-rose-600 text-rose-700 hover:text-white text-xs font-extrabold transition" title="Hapus seluruh log pelanggaran siswa ini">
+                    🗑️ Hapus Log
+                  </button>
+                </div>
               </div>
               <div class="bg-white rounded-xl p-3 border border-slate-200 max-h-40 overflow-y-auto">
                 ${logsHtml}
@@ -7705,6 +7833,35 @@
         loadViolations(true);
       } else {
         alert("Gagal mereset kunci: " + (res.message || "Error server"));
+      }
+    }
+
+    async function deleteStudentViolation(id, studentName) {
+      if (!confirm(`Hapus permanen semua catatan pelanggaran milik ${studentName}? Status pelanggaran siswa akan kembali bersih (0/3).`)) return;
+      const res = await callBackend("unit-service", {
+        action: "delete_violation",
+        payload: { id },
+      });
+      if (res.success) {
+        setSaveStatus(`Log pelanggaran ${studentName} dihapus ✓`, "ok");
+        loadViolations(false);
+      } else {
+        alert("Gagal menghapus log: " + (res.message || "Error server"));
+      }
+    }
+
+    async function clearAllViolations() {
+      if (!confirm("Hapus permanen SELURUH catatan pelanggaran dari semua siswa?")) return;
+      const res = await callBackend("unit-service", {
+        action: "clear_all_violations",
+        payload: {},
+      });
+      if (res.success) {
+        markViolationsAsSeen(0);
+        setSaveStatus("Seluruh log pelanggaran berhasil dihapus ✓", "ok");
+        loadViolations(false);
+      } else {
+        alert("Gagal menghapus semua log: " + (res.message || "Error server"));
       }
     }
 
@@ -8797,8 +8954,10 @@
           if (raw) {
             const sess = JSON.parse(raw);
             if (sess && (sess.authRole === "siswa" || sess.role === "siswa")) {
+              const rawName = sess.full_name || sess.name || localStorage.getItem("school_app_student_name") || "Siswa";
+              const cleanBaseName = String(rawName).split("&")[0].trim() || "Siswa";
               return {
-                full_name: sess.full_name || sess.name || localStorage.getItem("school_app_student_name") || "Siswa",
+                full_name: cleanBaseName,
                 username: sess.username || "",
                 kelas: sess.kelas || localStorage.getItem("school_app_student_kelas") || "7",
                 kelas_raw: sess.kelas_raw || sess.kelas || "",
@@ -8896,6 +9055,13 @@
 
         document.querySelectorAll(".ev-active-submitter-label").forEach((el) => {
           el.innerText = finalName;
+        });
+
+        const wsBtnText = groupState.isGroup
+          ? `✅ Kumpulkan Jawaban Kelompok (${finalName})`
+          : `✅ Kumpulkan Jawaban Worksheet (Individu)`;
+        document.querySelectorAll('[id^="btn_submit_ws_"]').forEach((btn) => {
+          if (!btn.disabled) btn.innerText = wsBtnText;
         });
       }
 
@@ -9920,8 +10086,10 @@
           if (raw) {
             const sess = JSON.parse(raw);
             if (sess && (sess.authRole === "siswa" || sess.role === "siswa")) {
+              const rawName = sess.full_name || sess.name || localStorage.getItem("school_app_student_name") || "Siswa";
+              const cleanBaseName = String(rawName).split("&")[0].trim() || "Siswa";
               return {
-                full_name: sess.full_name || sess.name || localStorage.getItem("school_app_student_name") || "Siswa",
+                full_name: cleanBaseName,
                 username: sess.username || "",
                 kelas: sess.kelas || localStorage.getItem("school_app_student_kelas") || "7",
                 kelas_raw: sess.kelas_raw || sess.kelas || "",
@@ -9981,7 +10149,7 @@
         const stu = getActiveStudent();
         if (!stu) return;
         const finalName = getCombinedStudentName(stu);
-        localStorage.setItem("school_app_student_name", finalName);
+        localStorage.setItem("school_app_student_name", stu.full_name);
         localStorage.setItem("school_app_student_kelas", String(stu.kelas_raw || stu.kelas || ""));
 
         const selectors = [
@@ -10067,12 +10235,9 @@
 
           peerListEl.querySelectorAll(".ev-peer-checkbox").forEach((cb) => {
             cb.addEventListener("change", () => {
-              const name = cb.value;
-              if (cb.checked) {
-                if (!groupState.selectedPeers.includes(name)) groupState.selectedPeers.push(name);
-              } else {
-                groupState.selectedPeers = groupState.selectedPeers.filter((n) => n !== name);
-              }
+              groupState.selectedPeers = Array.from(
+                peerListEl.querySelectorAll(".ev-peer-checkbox:checked")
+              ).map((el) => String(el.value || "").trim()).filter(Boolean);
               syncAllWidgetsState();
               syncStudentInputsToDOM();
             });
