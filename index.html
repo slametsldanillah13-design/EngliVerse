@@ -2612,7 +2612,7 @@
       // Simpan referensi utterance di window agar tidak terhapus Garbage Collector di browser HP
       window._currentTtsUtterance = new SpeechSynthesisUtterance(spokenText);
       const utter = window._currentTtsUtterance;
-      utter.lang = "en-US";
+      utter.lang = (voice && voice.lang) ? voice.lang : "en-US";
       utter.volume = 1.0;
       utter.rate = hasSpellingPattern
         ? (speechSpeedMode === "slow" ? 0.48 : 0.80)
