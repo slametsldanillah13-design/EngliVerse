@@ -2200,10 +2200,14 @@
       document.querySelectorAll(".tts-active-bubble").forEach((el) => el.classList.remove("tts-active-bubble"));
     }
 
-    function stopAllAudio() {
+    function stopAllAudio(forceCancel = true) {
       activeAudioCancelToken++;
       if ("speechSynthesis" in window) {
-        window.speechSynthesis.cancel();
+        try {
+          if (forceCancel && (window.speechSynthesis.speaking || window.speechSynthesis.pending)) {
+            window.speechSynthesis.cancel();
+          }
+        } catch (_) {}
       }
       clearAllWordHighlights();
     }
@@ -2588,13 +2592,15 @@
         : dynamicRate;
       utter.pitch = dynamicPitch;
 
-      // Di HP Android/iOS, hanya pasang voice jika benar-benar terdaftar di getVoices() berbahasa Inggris
+      const isMobileDevice = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || "");
       const availableVoices = (window.speechSynthesis.getVoices && window.speechSynthesis.getVoices()) || [];
-      if (voice && availableVoices.some((v) => v.voiceURI === voice.voiceURI && /^en/i.test(v.lang || ""))) {
-        utter.voice = voice;
+      if (!isMobileDevice) {
+        if (voice && availableVoices.some((v) => v.voiceURI === voice.voiceURI && /^en/i.test(v.lang || ""))) {
+          utter.voice = voice;
+        }
       } else {
-        const fallbackEnVoice = availableVoices.find((v) => /^en[-_](US|GB)/i.test(v.lang || "")) || availableVoices.find((v) => /^en/i.test(v.lang || ""));
-        if (fallbackEnVoice) utter.voice = fallbackEnVoice;
+        const googleEnVoice = availableVoices.find((v) => /google/i.test(v.name || "") && /^en[-_](US|GB)/i.test(v.lang || ""));
+        if (googleEnVoice) utter.voice = googleEnVoice;
       }
 
       let boundaryTriggered = false;
@@ -2710,9 +2716,10 @@
 
     // 3. Pembacaan Kontainer Teks (Reading, Expressions, Grammar)
     function speakContainerWithHighlight(containerId) {
-      stopAllAudio();
       const synth = window.speechSynthesis;
       if (!synth) return alert("Browser tidak mendukung audio TTS.");
+      const wasBusy = Boolean(synth.speaking || synth.pending);
+      stopAllAudio(wasBusy);
       try { synth.resume(); } catch (_) {}
 
       const container = document.getElementById(containerId);
@@ -2742,14 +2749,19 @@
         );
       }
 
-      playNextSentence();
+      if (wasBusy) {
+        setTimeout(playNextSentence, 120);
+      } else {
+        playNextSentence();
+      }
     }
 
     // 4. Pembacaan Dialog Multi-Suara & Narrator
     function speakDialogueSequence(blockUid, singleTurnIdx = null) {
-      stopAllAudio();
       const synth = window.speechSynthesis;
       if (!synth) return alert("Browser tidak mendukung audio TTS.");
+      const wasBusy = Boolean(synth.speaking || synth.pending);
+      stopAllAudio(wasBusy);
       try { synth.resume(); } catch (_) {}
 
       const allTurns = Array.from(document.querySelectorAll(`[data-dlg-block="${blockUid}"]`));
@@ -2797,7 +2809,11 @@
         playTurnSentence();
       }
 
-      playNextTurn();
+      if (wasBusy) {
+        setTimeout(playNextTurn, 120);
+      } else {
+        playNextTurn();
+      }
     }
 
     // Helper: Bilah kontrol audio standar yang muncul di setiap jenis teks buku (SVG EdTech)
