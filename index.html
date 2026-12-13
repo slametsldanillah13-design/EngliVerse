@@ -204,19 +204,6 @@
 
   <script>
     window.AUTH_SESSION_KEY = "engliverse_auth_session_v1";
-    window.GURU_CRED_STORAGE_KEY = "engliverse_guru_credentials_v1";
-
-    window.getLocalGuruCredentials = function () {
-      try {
-        const raw = localStorage.getItem(window.GURU_CRED_STORAGE_KEY);
-        if (raw) return JSON.parse(raw);
-      } catch (e) {}
-      return {
-        displayName: "Guru Bahasa Inggris",
-        username: "guru",
-        password: "guru2026",
-      };
-    };
 
     window.switchAuthTab = function (tabRole) {
       const btnMurid = document.getElementById("loginTabMurid");
@@ -299,30 +286,32 @@
       }
 
       try {
-        let creds = window.getLocalGuruCredentials();
-        if (typeof callBackend === "function") {
-          try {
-            const res = await callBackend("unit-service", { action: "get_guru_credentials" });
-            if (res?.success && res?.credentials?.username && res?.credentials?.password) {
-              creds = res.credentials;
-              localStorage.setItem(window.GURU_CRED_STORAGE_KEY, JSON.stringify(creds));
-            }
-          } catch (err) {}
+        if (typeof callBackend !== "function") {
+          window.showAuthError("Koneksi server belum siap. Muat ulang halaman.");
+          return false;
         }
 
-        if (inputUser !== String(creds.username).toLowerCase() || inputPass !== String(creds.password)) {
-          window.showAuthError("Username atau kata sandi guru tidak sesuai.");
+        const res = await callBackend("unit-service", {
+          action: "login_guru",
+          payload: { username: inputUser, password: inputPass },
+        });
+
+        if (!res?.success || !res?.guru) {
+          window.showAuthError(res?.error || "Username atau kata sandi guru tidak sesuai di database.");
           return false;
         }
 
         const sessionObj = {
           authRole: "guru",
-          full_name: creds.displayName || inputUser,
-          username: creds.username,
+          id: res.guru.id,
+          full_name: res.guru.full_name || res.guru.displayName || inputUser,
+          username: res.guru.username,
           loginAt: Date.now(),
         };
         localStorage.setItem(window.AUTH_SESSION_KEY, JSON.stringify(sessionObj));
         await window.enterAuthenticatedApp(sessionObj);
+      } catch (err) {
+        window.showAuthError("Gagal terhubung ke server Supabase: " + err.message);
       } finally {
         if (btn) {
           btn.disabled = false;
@@ -461,42 +450,49 @@
     };
 
     window.openGuruAccountModal = async function () {
-      let creds = window.getLocalGuruCredentials();
-      if (typeof callBackend === "function") {
-        try {
-          const res = await callBackend("unit-service", { action: "get_guru_credentials" });
-          if (res?.success && res?.credentials?.username && res?.credentials?.password) {
-            creds = res.credentials;
-            localStorage.setItem(window.GURU_CRED_STORAGE_KEY, JSON.stringify(creds));
-          }
-        } catch (e) {}
+      try {
+        const res = await callBackend("unit-service", { action: "get_guru_credentials" });
+        if (!res?.success || !res?.credentials) {
+          alert("❌ Gagal mengambil data akun guru dari Supabase: " + (res?.error || "Data tidak ditemukan"));
+          return;
+        }
+        const creds = res.credentials;
+        document.getElementById("setGuruDisplayName").value = creds.displayName || "Guru Bahasa Inggris";
+        document.getElementById("setGuruUsername").value = creds.username || "";
+        document.getElementById("setGuruPassword").value = "";
+        document.getElementById("setGuruPassword").placeholder = "Masukkan password baru...";
+        document.getElementById("guruAccountModal").classList.remove("hidden");
+      } catch (err) {
+        alert("❌ Gagal terhubung ke Supabase: " + err.message);
       }
-      document.getElementById("setGuruDisplayName").value = creds.displayName || "Guru Bahasa Inggris";
-      document.getElementById("setGuruUsername").value = creds.username || "guru";
-      document.getElementById("setGuruPassword").value = creds.password || "guru2026";
-      document.getElementById("guruAccountModal").classList.remove("hidden");
     };
 
     window.saveGuruAccountSettings = async function (e) {
       if (e) e.preventDefault();
       const btn = document.getElementById("btnSaveGuruAccount");
+      const currentAuth = JSON.parse(localStorage.getItem(window.AUTH_SESSION_KEY) || "{}");
       const newCreds = {
-        displayName: document.getElementById("setGuruDisplayName").value.trim() || "Guru",
+        id: currentAuth.id || null,
+        displayName: document.getElementById("setGuruDisplayName").value.trim() || "Guru Bahasa Inggris",
         username: document.getElementById("setGuruUsername").value.trim().toLowerCase(),
         password: document.getElementById("setGuruPassword").value.trim(),
       };
       if (!newCreds.username || !newCreds.password) {
-        alert("Username dan password guru tidak boleh kosong.");
+        alert("Username dan password guru baru tidak boleh kosong.");
         return false;
       }
       btn.disabled = true;
-      btn.innerText = "Menyimpan...";
+      btn.innerText = "Menyimpan ke Database...";
       try {
-        localStorage.setItem(window.GURU_CRED_STORAGE_KEY, JSON.stringify(newCreds));
-        if (typeof callBackend === "function") {
-          await callBackend("unit-service", { action: "set_guru_credentials", payload: newCreds });
+        const res = await callBackend("unit-service", {
+          action: "set_guru_credentials",
+          payload: newCreds,
+        });
+
+        if (!res?.success) {
+          throw new Error(res?.error || "Server menolak pembaruan akun.");
         }
-        const currentAuth = JSON.parse(localStorage.getItem(window.AUTH_SESSION_KEY) || "{}");
+
         if (currentAuth.authRole === "guru") {
           currentAuth.full_name = newCreds.displayName;
           currentAuth.username = newCreds.username;
@@ -505,7 +501,9 @@
           if (userNameEl) userNameEl.innerText = `Guru: ${newCreds.displayName}`;
         }
         document.getElementById("guruAccountModal").classList.add("hidden");
-        alert(`✅ Akun Login Guru berhasil diperbarui!\n\nUsername: ${newCreds.username}\nPassword: ${newCreds.password}`);
+        alert(`✅ Akun Login Guru berhasil tersimpan permanen di Supabase!\n\nUsername: ${newCreds.username}\nPassword: ${newCreds.password}`);
+      } catch (err) {
+        alert("❌ Gagal menyimpan ke database Supabase: " + err.message);
       } finally {
         btn.disabled = false;
         btn.innerText = "💾 Simpan Akun Guru";
@@ -5802,62 +5800,56 @@
     window.AUTH_SESSION_KEY = "engliverse_auth_session_v1";
     const GURU_CRED_STORAGE_KEY = "engliverse_guru_credentials_v1";
 
-    function getLocalGuruCredentials() {
-      try {
-        const raw = localStorage.getItem(GURU_CRED_STORAGE_KEY);
-        if (raw) return JSON.parse(raw);
-      } catch {}
-      return {
-        displayName: "Guru Bahasa Inggris",
-        username: "guru",
-        password: "guru2026",
-      };
-    }
-
     async function fetchServerGuruCredentials() {
-      try {
-        const res = await callBackend("unit-service", { action: "get_guru_credentials" });
-        if (res?.success && res?.credentials?.username && res?.credentials?.password) {
-          localStorage.setItem(GURU_CRED_STORAGE_KEY, JSON.stringify(res.credentials));
-          return res.credentials;
-        }
-      } catch {}
-      return getLocalGuruCredentials();
+      const res = await callBackend("unit-service", { action: "get_guru_credentials" });
+      if (!res?.success || !res?.credentials) {
+        throw new Error(res?.message || "Gagal mengambil data akun guru dari database Supabase.");
+      }
+      return res.credentials;
     }
 
     async function openGuruAccountModal() {
-      const creds = await fetchServerGuruCredentials();
-      document.getElementById("setGuruDisplayName").value = creds.displayName || "Guru Bahasa Inggris";
-      document.getElementById("setGuruUsername").value = creds.username || "guru";
-      document.getElementById("setGuruPassword").value = creds.password || "guru2026";
-      document.getElementById("guruAccountModal").classList.remove("hidden");
+      try {
+        const creds = await fetchServerGuruCredentials();
+        document.getElementById("setGuruDisplayName").value = creds.displayName || "Guru Bahasa Inggris";
+        document.getElementById("setGuruUsername").value = creds.username || "";
+        document.getElementById("setGuruPassword").value = "";
+        document.getElementById("setGuruPassword").placeholder = "Masukkan password baru...";
+        document.getElementById("guruAccountModal").classList.remove("hidden");
+      } catch (err) {
+        alert("❌ Gagal membuka pengaturan akun guru: " + err.message);
+      }
     }
 
     async function saveGuruAccountSettings(e) {
       e.preventDefault();
       const btn = document.getElementById("btnSaveGuruAccount");
+      const currentAuth = JSON.parse(localStorage.getItem(AUTH_SESSION_KEY) || "{}");
       const newCreds = {
-        displayName: document.getElementById("setGuruDisplayName").value.trim() || "Guru",
+        id: currentAuth.id || null,
+        displayName: document.getElementById("setGuruDisplayName").value.trim() || "Guru Bahasa Inggris",
         username: document.getElementById("setGuruUsername").value.trim().toLowerCase(),
         password: document.getElementById("setGuruPassword").value.trim(),
       };
 
       if (!newCreds.username || !newCreds.password) {
-        alert("Username dan password guru tidak boleh kosong.");
+        alert("Username dan password guru baru tidak boleh kosong.");
         return;
       }
 
       btn.disabled = true;
-      btn.innerText = "Menyimpan...";
+      btn.innerText = "Menyimpan ke Database...";
 
       try {
-        localStorage.setItem(GURU_CRED_STORAGE_KEY, JSON.stringify(newCreds));
-        await callBackend("unit-service", {
+        const res = await callBackend("unit-service", {
           action: "set_guru_credentials",
           payload: newCreds,
         });
 
-        const currentAuth = JSON.parse(localStorage.getItem(AUTH_SESSION_KEY) || "{}");
+        if (!res?.success) {
+          throw new Error(res?.message || "Server Supabase gagal menyimpan perubahan akun.");
+        }
+
         if (currentAuth.authRole === "guru") {
           currentAuth.full_name = newCreds.displayName;
           currentAuth.username = newCreds.username;
@@ -5867,7 +5859,9 @@
         }
 
         document.getElementById("guruAccountModal").classList.add("hidden");
-        alert(`✅ Akun Login Guru berhasil diperbarui!\n\nUsername: ${newCreds.username}\nPassword: ${newCreds.password}`);
+        alert(`✅ Akun Login Guru berhasil tersimpan permanen di Supabase!\n\nUsername: ${newCreds.username}\nPassword: ${newCreds.password}`);
+      } catch (err) {
+        alert("❌ Gagal menyimpan ke database Supabase: " + err.message);
       } finally {
         btn.disabled = false;
         btn.innerText = "💾 Simpan Akun Guru";
@@ -5991,20 +5985,27 @@
       btn.innerHTML = `<span>Memverifikasi...</span>`;
 
       try {
-        const creds = await fetchServerGuruCredentials();
-        if (inputUser !== String(creds.username).toLowerCase() || inputPass !== String(creds.password)) {
-          showAuthError("Username atau kata sandi guru tidak sesuai.");
+        const res = await callBackend("unit-service", {
+          action: "login_guru",
+          payload: { username: inputUser, password: inputPass },
+        });
+
+        if (!res?.success || !res?.guru) {
+          showAuthError(res?.message || "Username atau kata sandi guru tidak sesuai di database.");
           return;
         }
 
         const sessionObj = {
           authRole: "guru",
-          full_name: creds.displayName || inputUser,
-          username: creds.username,
+          id: res.guru.id,
+          full_name: res.guru.full_name || inputUser,
+          username: res.guru.username,
           loginAt: Date.now(),
         };
         localStorage.setItem(AUTH_SESSION_KEY, JSON.stringify(sessionObj));
         await enterAuthenticatedApp(sessionObj);
+      } catch (err) {
+        showAuthError("Gagal terhubung ke server Supabase: " + err.message);
       } finally {
         btn.disabled = false;
         btn.innerHTML = `<span>Masuk ke Editor Guru</span><span>➔</span>`;
