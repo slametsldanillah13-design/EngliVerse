@@ -231,7 +231,7 @@
       if (!inp) return;
       const isPass = inp.type === "password";
       inp.type = isPass ? "text" : "password";
-      if (btn) btn.innerText = isPass ? "🙈" : "👁️";
+      if (btn) btn.innerText = isPass ? "🔒" : "👁️";
     };
 
     window.showAuthError = function (msg) {
@@ -4190,6 +4190,47 @@
         const isStudentKeyAllowed = Boolean(b.revealKeyToStudent);
         const canSeeKey = currentRole === "guru" ? isGuruKeyVisible : isStudentKeyAllowed;
 
+        const studentSub = currentRole === "siswa" ? window.studentMySubmissionsMap?.[String(b.uid)] : null;
+        const isStudentSubmitted = Boolean(studentSub);
+        const isStudentAnsShown = Boolean(window.studentRevealMyAnswers?.[String(b.uid)]);
+
+        let studentScoreHeader = "";
+        if (currentRole === "siswa" && isStudentSubmitted) {
+          const isWaiting =
+            Boolean(studentSub.needs_manual_grading) &&
+            (studentSub.manual_score === null || studentSub.manual_score === undefined);
+          const finalVal = studentSub.final_score ?? studentSub.auto_score ?? 0;
+
+          studentScoreHeader = `
+            <div class="mb-4 p-3.5 rounded-2xl border ${
+              isWaiting
+                ? "bg-amber-50/90 border-amber-300"
+                : "bg-emerald-50/90 border-emerald-300"
+            } flex flex-wrap items-center justify-between gap-2.5 shadow-2xs">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="px-3 py-1 rounded-full text-xs font-black tracking-wide ${
+                  isWaiting
+                    ? "bg-amber-500 text-white"
+                    : "bg-emerald-600 text-white"
+                }">
+                  ${isWaiting ? "⏳ Menunggu Koreksi Guru" : `🎯 Nilai Kamu: ${finalVal}`}
+                </span>
+                <span class="text-[11px] font-bold text-slate-600">
+                  ${isWaiting ? "Jawaban sudah terkirim & terkunci" : "Latihan sudah dinilai"}
+                </span>
+              </div>
+
+              <button
+                type="button"
+                onclick="window.studentRevealMyAnswers = window.studentRevealMyAnswers || {}; window.studentRevealMyAnswers['${b.uid}'] = !window.studentRevealMyAnswers['${b.uid}']; renderBlocks();"
+                class="px-3.5 py-1.5 rounded-xl bg-white hover:bg-indigo-50 text-indigo-800 border border-indigo-200 text-xs font-extrabold shadow-2xs transition cursor-pointer"
+              >
+                ${isStudentAnsShown ? "🔼 Sembunyikan Jawaban Saya" : "👁️ Lihat Jawaban Saya"}
+              </button>
+            </div>
+          `;
+        }
+
         const guruBtn =
           currentRole === "guru"
             ? `<div class="mb-4 flex flex-wrap justify-between items-center gap-2 bg-indigo-50 p-3.5 rounded-2xl border border-indigo-200">
@@ -4200,7 +4241,7 @@
                       ? "bg-emerald-600 text-white border-emerald-700"
                       : "bg-white hover:bg-slate-100 text-slate-800 border-slate-300"
                   }">
-                    ${isGuruKeyVisible ? "🙈 Sembunyikan Kunci" : "👁️ Tampilkan Kunci"}
+                    ${isGuruKeyVisible ? "🔒 Sembunyikan Kunci" : "👁️ Tampilkan Kunci"}
                   </button>
                   <button type="button" onclick="currentBlocks[${blockIdx}].revealKeyToStudent = !currentBlocks[${blockIdx}].revealKeyToStudent; renderBlocks(); saveCurrentUnit(false);" class="px-3.5 py-2 rounded-xl border text-xs font-extrabold shadow-2xs transition ${
                     isStudentKeyAllowed
@@ -4215,51 +4256,117 @@
             : "";
 
         if (!b.items || b.items.length === 0) {
-          return guruBtn + `<p class="text-xs text-slate-400 italic text-center py-4">Belum ada butir soal pada lembar kerja ini.</p>`;
+          return guruBtn + studentScoreHeader + `<p class="text-xs text-slate-400 italic text-center py-4">Belum ada butir soal pada lembar kerja ini.</p>`;
         }
+
+        const savedAnswers = studentSub?.student_answers || {};
+        const savedItemScores = Array.isArray(studentSub?.item_scores) ? studentSub.item_scores : [];
+        const totalItemsCount = b.items.length || 1;
+        const maxPointPerItem = Number((100 / totalItemsCount).toFixed(2));
+        const isGradedDone =
+          isStudentSubmitted &&
+          !(Boolean(studentSub.needs_manual_grading) && (studentSub.manual_score === null || studentSub.manual_score === undefined));
 
         const itemsHtml = b.items
           .map((item, i) => {
-            const keyBadge =
-              canSeeKey && item.answer !== undefined
-                ? `<div class="mt-2.5 text-xs font-extrabold text-emerald-800 bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-xl inline-block">🔑 Kunci Jawaban: ${item.answer}</div>`
+            const rawPrevAns = Array.isArray(savedAnswers)
+              ? savedAnswers[i]
+              : savedAnswers[i] ?? savedAnswers[String(i)];
+
+            // Hitung skor soal ini (dari koreksi guru jika ada, atau dari skor otomatis PG/TF/Matching/Fill/Jumbled)
+            const isAutoQuestion = ["pg", "tf", "matching", "fill_blank", "jumbled"].includes(item.type);
+            const autoMatched =
+              isAutoQuestion &&
+              normalizeCompareGrade(rawPrevAns) !== "" &&
+              normalizeCompareGrade(rawPrevAns) === normalizeCompareGrade(item.answer ?? item.kunci ?? "");
+
+            let itemPointEarned = null;
+            if (savedItemScores[i] !== undefined && savedItemScores[i] !== null) {
+              itemPointEarned = Number(savedItemScores[i]);
+            } else if (isAutoQuestion) {
+              itemPointEarned = autoMatched ? maxPointPerItem : 0;
+            }
+
+            // Tampilkan kunci jawaban jika diizinkan guru ATAU siswa sedang mereview latihan yang sudah dinilai
+            const showReviewKey =
+              (canSeeKey || (currentRole === "siswa" && isGradedDone && isStudentAnsShown)) &&
+              (item.answer !== undefined || item.kunci !== undefined);
+            const keyText = item.answer ?? item.kunci ?? "";
+
+            const keyBadge = showReviewKey
+              ? `<div class="mt-2 text-xs font-extrabold text-emerald-900 bg-emerald-50 border border-emerald-200 px-3 py-2 rounded-xl">🔑 Kunci Jawaban: <span class="font-black">${keyText}</span></div>`
+              : "";
+
+            let pointBadgeHtml = "";
+            if (currentRole === "siswa" && isStudentSubmitted && isStudentAnsShown) {
+              if (itemPointEarned !== null) {
+                const isFullOrPositive = itemPointEarned > 0;
+                pointBadgeHtml = `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-black ${
+                  isFullOrPositive
+                    ? "bg-emerald-100 text-emerald-800 border border-emerald-300"
+                    : "bg-rose-100 text-rose-800 border border-rose-300"
+                }">
+                  ${isFullOrPositive ? `✅ +${itemPointEarned} Poin` : `❌ 0 Poin`} (Maks ${maxPointPerItem})
+                </span>`;
+              } else {
+                pointBadgeHtml = `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-amber-100 text-amber-800 border border-amber-300">⏳ Menunggu Poin Guru</span>`;
+              }
+            }
+
+            const myPrevAnswerBadge =
+              currentRole === "siswa" && isStudentSubmitted && isStudentAnsShown
+                ? `<div class="mt-2.5 p-3 rounded-xl bg-indigo-50/90 border border-indigo-200 text-xs space-y-1.5">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                      <span class="font-black text-indigo-800">👤 Jawaban Kamu:</span>
+                      ${pointBadgeHtml}
+                    </div>
+                    <div class="font-semibold text-slate-900 whitespace-pre-line">${
+                      rawPrevAns !== undefined && rawPrevAns !== null && String(rawPrevAns).trim() !== ""
+                        ? String(rawPrevAns).replace(/</g, "&lt;").replace(/>/g, "&gt;")
+                        : '<span class="italic text-slate-400">(Tidak dijawab)</span>'
+                    }</div>
+                  </div>`
                 : "";
+
+            const disabledAttr = isStudentSubmitted ? "disabled" : "";
+            const lockedStyle = isStudentSubmitted ? "opacity-65 cursor-not-allowed bg-slate-100" : "bg-white";
 
             let inputField = "";
             if (item.type === "tf") {
-              inputField = `<select data-ex="${b.uid}" data-idx="${i}" class="mt-2.5 px-3.5 py-2 rounded-xl border border-slate-300 text-xs font-bold bg-white">
+              inputField = `<select data-ex="${b.uid}" data-idx="${i}" ${disabledAttr} class="mt-2.5 px-3.5 py-2 rounded-xl border border-slate-300 text-xs font-bold ${lockedStyle}">
                 <option value="">-- Pilih True / False --</option>
                 <option value="True">True</option>
                 <option value="False">False</option>
               </select>`;
             } else if (item.type === "matching") {
               const opts = (b.matchingChoices || []).map((c) => `<option value="${c}">${c}</option>`).join("");
-              inputField = `<select data-ex="${b.uid}" data-idx="${i}" class="mt-2.5 w-full sm:w-auto px-3.5 py-2 rounded-xl border border-slate-300 text-xs font-bold bg-white">
+              inputField = `<select data-ex="${b.uid}" data-idx="${i}" ${disabledAttr} class="mt-2.5 w-full sm:w-auto px-3.5 py-2 rounded-xl border border-slate-300 text-xs font-bold ${lockedStyle}">
                 <option value="">-- Pilih Pasangan Jawaban --</option>
                 ${opts}
               </select>`;
             } else if (item.type === "essay") {
-              inputField = `<textarea data-ex="${b.uid}" data-idx="${i}" rows="3" placeholder="Tulis jawaban uraian Anda..." class="mt-2.5 w-full p-3 rounded-xl border border-slate-300 text-xs bg-white"></textarea>`;
+              inputField = `<textarea data-ex="${b.uid}" data-idx="${i}" ${disabledAttr} rows="3" placeholder="${isStudentSubmitted ? "Jawaban sudah terkunci" : "Tulis jawaban uraian Anda..."}" class="mt-2.5 w-full p-3 rounded-xl border border-slate-300 text-xs ${lockedStyle}"></textarea>`;
             } else {
-              inputField = `<input data-ex="${b.uid}" data-idx="${i}" type="text" placeholder="Ketik jawaban Anda di sini..." class="mt-2.5 w-full px-3.5 py-2 rounded-xl border border-slate-300 text-xs bg-white" />`;
+              inputField = `<input data-ex="${b.uid}" data-idx="${i}" ${disabledAttr} type="text" placeholder="${isStudentSubmitted ? "Jawaban sudah terkunci" : "Ketik jawaban Anda di sini..."}" class="mt-2.5 w-full px-3.5 py-2 rounded-xl border border-slate-300 text-xs ${lockedStyle}" />`;
             }
 
             return `<div class="p-4 rounded-2xl border border-slate-200 bg-slate-50/70">
               <p class="text-sm font-bold text-slate-800"><span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-indigo-600 text-white text-xs font-extrabold mr-2">${i + 1}</span> ${jadikanTeksBisaDiklik(item.question)}</p>
-              ${inputField}
+              ${isStudentSubmitted ? "" : inputField}
+              ${myPrevAnswerBadge}
               ${keyBadge}
             </div>`;
           })
           .join("");
 
         const submitBtn =
-          currentRole === "siswa"
+          currentRole === "siswa" && !isStudentSubmitted
             ? `<button onclick="kumpulkanLatihanBuku('${b.uid}', this)" class="mt-5 px-6 py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs shadow-md">
                 ✅ Kumpulkan Jawaban Worksheet
               </button>`
             : "";
 
-        return guruBtn + `<div class="space-y-3.5">${itemsHtml}</div>` + submitBtn;
+        return guruBtn + studentScoreHeader + `<div class="space-y-3.5">${itemsHtml}</div>` + submitBtn;
       }
       return "";
     }
@@ -4433,6 +4540,186 @@
       await saveCurrentUnit(false);
     }
 
+    window.studentMySubmissionsMap = window.studentMySubmissionsMap || {};
+    window.studentRevealMyAnswers = window.studentRevealMyAnswers || {};
+
+    function getLoggedInStudentIdentity() {
+      let username = "";
+      let full_name = localStorage.getItem("school_app_student_name") || "";
+      let user_id = "";
+      try {
+        const raw = localStorage.getItem(window.AUTH_SESSION_KEY || "engliverse_auth_session");
+        if (raw) {
+          const sess = JSON.parse(raw);
+          username = sess.username || sess.user?.username || "";
+          full_name = sess.full_name || sess.name || sess.user?.full_name || full_name;
+          user_id = sess.user_id || sess.id || sess.user?.id || "";
+        }
+      } catch (_) {}
+      return { username, full_name, user_id };
+    }
+
+    async function loadMySubmissionsForUnit(unitId) {
+      if (currentRole !== "siswa" || !unitId) return;
+      const ident = getLoggedInStudentIdentity();
+      try {
+        const res = await callBackend("eval-service", {
+          action: "get_my_grades",
+          payload: { unit_id: unitId, ...ident },
+        });
+        const list = Array.isArray(res?.data) ? res.data : [];
+        const map = {};
+        list.forEach((item) => {
+          if (item.eval_type === "cbt") {
+            if (!map["cbt"]) map["cbt"] = item;
+          } else if (item.exercise_uid) {
+            if (!map[String(item.exercise_uid)]) map[String(item.exercise_uid)] = item;
+          }
+        });
+        window.studentMySubmissionsMap = map;
+        renderBlocks();
+        updateStudentCbtStatusBar();
+      } catch (e) {
+        console.warn("Gagal memuat riwayat nilai siswa:", e);
+      }
+    }
+
+    // Otomatis muat nilai & riwayat jawaban siswa saat unit berganti atau halaman dimuat
+    let _lastWatchedUnitIdForGrades = null;
+    setInterval(() => {
+      const uid = currentUnitData?.id || null;
+      if (currentRole === "siswa" && uid && uid !== _lastWatchedUnitIdForGrades) {
+        _lastWatchedUnitIdForGrades = uid;
+        loadMySubmissionsForUnit(uid);
+      } else if (currentRole !== "siswa") {
+        _lastWatchedUnitIdForGrades = null;
+      }
+    }, 800);
+
+    function updateStudentCbtStatusBar() {
+      const startBtn = document.getElementById("btnStartCbtSiswa");
+      let statusWrap = document.getElementById("studentCbtGradeBar");
+      if (!startBtn) return;
+
+      if (currentRole !== "siswa") {
+        if (statusWrap) statusWrap.remove();
+        return;
+      }
+
+      const cbtSub = window.studentMySubmissionsMap?.["cbt"];
+      if (!cbtSub) {
+        if (statusWrap) statusWrap.remove();
+        startBtn.classList.remove("hidden");
+        return;
+      }
+
+      // Jika sudah mengerjakan CBT, sembunyikan tombol mulai ulang & tampilkan Badge Nilai + tombol lihat jawaban
+      startBtn.classList.add("hidden");
+      if (!statusWrap) {
+        statusWrap = document.createElement("div");
+        statusWrap.id = "studentCbtGradeBar";
+        statusWrap.className = "flex flex-wrap items-center gap-2";
+        startBtn.parentNode.insertBefore(statusWrap, startBtn);
+      }
+
+      const isWaiting = Boolean(cbtSub.needs_manual_grading) && (cbtSub.manual_score === null || cbtSub.manual_score === undefined);
+      const scoreVal = cbtSub.final_score ?? cbtSub.auto_score ?? 0;
+      const isShown = Boolean(window.studentRevealMyAnswers?.["cbt"]);
+
+      statusWrap.innerHTML = `
+        <span class="px-3 py-1.5 rounded-xl border text-xs font-black inline-flex items-center gap-1.5 ${
+          isWaiting
+            ? "bg-amber-50 border-amber-300 text-amber-800"
+            : "bg-emerald-50 border-emerald-300 text-emerald-800"
+        }">
+          ${isWaiting ? "⏳ CBT Terkirim • Menunggu Koreksi Guru" : `🎯 Nilai CBT: ${scoreVal}`}
+        </span>
+        <button type="button" onclick="toggleStudentCbtReviewDrawer()" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold shadow-xs transition cursor-pointer">
+          ${isShown ? "🔼 Sembunyikan Jawaban CBT" : "👁️ Lihat Jawaban CBT"}
+        </button>
+      `;
+    }
+
+    function toggleStudentCbtReviewDrawer() {
+      const cbtSub = window.studentMySubmissionsMap?.["cbt"];
+      if (!cbtSub) return;
+      const nextState = !window.studentRevealMyAnswers?.["cbt"];
+      window.studentRevealMyAnswers["cbt"] = nextState;
+      updateStudentCbtStatusBar();
+
+      let panel = document.getElementById("studentCbtReviewPanel");
+      if (!nextState) {
+        if (panel) panel.remove();
+        return;
+      }
+
+      const barParent = document.getElementById("unitEssenceBanner")?.parentNode;
+      if (!barParent) return;
+
+      if (!panel) {
+        panel = document.createElement("div");
+        panel.id = "studentCbtReviewPanel";
+        panel.className = "mt-3 pt-3 border-t border-slate-200 space-y-2.5";
+        barParent.appendChild(panel);
+      }
+
+      const ansObj = cbtSub.student_answers || {};
+      const cbtItemScores = Array.isArray(cbtSub.item_scores) ? cbtSub.item_scores : [];
+      const qs = Array.isArray(cbtQuestions) && cbtQuestions.length > 0 ? cbtQuestions : [];
+      const maxCbtPt = Number((100 / (qs.length || 1)).toFixed(2));
+      const isCbtGraded = !(Boolean(cbtSub.needs_manual_grading) && (cbtSub.manual_score === null || cbtSub.manual_score === undefined));
+
+      const rowsHtml =
+        qs.length > 0
+          ? qs
+              .map((q, idx) => {
+                const myAns = Array.isArray(ansObj) ? ansObj[idx] : ansObj[idx] ?? ansObj[String(idx)];
+                const keyAns = q.correct_answer ?? q.answer ?? "";
+                const isAutoCbt = ["pg", "tf"].includes(q.question_type || "pg");
+                const isRight = isAutoCbt && normalizeCompareGrade(myAns) !== "" && normalizeCompareGrade(myAns) === normalizeCompareGrade(keyAns);
+                const pt = cbtItemScores[idx] !== undefined ? Number(cbtItemScores[idx]) : isAutoCbt ? (isRight ? maxCbtPt : 0) : null;
+
+                const ptPill =
+                  pt !== null
+                    ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-black ${
+                        pt > 0 ? "bg-emerald-100 text-emerald-800" : "bg-rose-100 text-rose-800"
+                      }">${pt > 0 ? `✅ +${pt} Poin` : "❌ 0 Poin"}</span>`
+                    : `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800">⏳ Menunggu Guru</span>`;
+
+                return `
+                  <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-1.5">
+                    <div class="flex items-start justify-between gap-2">
+                      <div class="font-bold text-slate-800">${idx + 1}. ${q.question_text || q.question || `Soal ${idx + 1}`}</div>
+                      ${ptPill}
+                    </div>
+                    <div class="text-indigo-800 font-semibold">👤 Jawabanmu: <span class="font-black">${myAns || "(Kosong)"}</span></div>
+                    ${isCbtGraded && keyAns ? `<div class="text-emerald-800 font-semibold">🔑 Kunci Jawaban: <span class="font-black">${keyAns}</span></div>` : ""}
+                  </div>
+                `;
+              })
+              .join("")
+          : Object.keys(ansObj)
+              .map(
+                (k, idx) => `
+                  <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+                    <span class="font-bold text-slate-700">Soal ${Number(k) + 1 || idx + 1}:</span>
+                    <span class="font-black text-indigo-800 ml-1">${ansObj[k] || "(Kosong)"}</span>
+                  </div>
+                `
+              )
+              .join("");
+
+      panel.innerHTML = `
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-black text-indigo-900 uppercase tracking-wide">📋 Riwayat Jawaban Ujian CBT Kamu</span>
+          <button type="button" onclick="toggleStudentCbtReviewDrawer()" class="text-[11px] font-bold text-rose-600 hover:underline">Tutup ✕</button>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-2 max-h-72 overflow-y-auto pr-1">
+          ${rowsHtml || '<p class="text-xs text-slate-400 italic">Tidak ada rincian jawaban.</p>'}
+        </div>
+      `;
+    }
+
     async function kumpulkanLatihanBuku(exUid, btn) {
       if (!currentUnitData?.id) return alert("Unit belum tersimpan.");
       btn.disabled = true;
@@ -4444,9 +4731,10 @@
         answers[Number(el.dataset.idx)] = el.value;
       });
 
+      const ident = getLoggedInStudentIdentity();
       const res = await callBackend("eval-service", {
         action: "submit_latihan_buku",
-        payload: { unit_id: currentUnitData.id, exercise_uid: exUid, answers },
+        payload: { unit_id: currentUnitData.id, exercise_uid: exUid, answers, ...ident },
       });
 
       btn.disabled = false;
@@ -4456,8 +4744,10 @@
         let msg = `Jawaban berhasil dikumpulkan!\nSkor Otomatis: ${res.autoScore} (${res.autoCorrectCount}/${res.autoTotalCount} benar).`;
         if (res.needsManual) msg += `\nCatatan: Soal Isian/Essay menunggu koreksi manual Guru.`;
         alert(msg);
+        await loadMySubmissionsForUnit(currentUnitData.id);
       } else {
         alert(res.message || "Gagal mengumpulkan jawaban.");
+        if (res.alreadySubmitted) await loadMySubmissionsForUnit(currentUnitData.id);
       }
     }
 
@@ -4892,14 +5182,19 @@
       }
 
       const answers = anbkState.answers.map((a) => a || "");
+      const ident = getLoggedInStudentIdentity();
       const res = await callBackend("eval-service", {
         action: "submit_cbt",
-        payload: { unit_id: currentUnitData.id, answers },
+        payload: { unit_id: currentUnitData.id, answers, ...ident },
       });
 
       document.getElementById("cbtStudentModal").classList.add("hidden");
       if (res.success) {
         alert(`Ujian CBT Selesai & Terkunci!\nNilai Anda: ${res.score}`);
+        await loadMySubmissionsForUnit(currentUnitData.id);
+      } else if (res.message) {
+        alert(res.message);
+        await loadMySubmissionsForUnit(currentUnitData.id);
       }
     }
 
@@ -4938,6 +5233,27 @@
       renderGroupedGrades();
     }
 
+    function formatAutoWorksheetTitle(block, exerciseIndex) {
+      const cleanTitle = String(block?.title || block?.heading || "").trim();
+      const items = Array.isArray(block?.items) ? block.items : [];
+      const typeLabelsMap = {
+        pg: "Pilihan Ganda",
+        tf: "True/False",
+        matching: "Menjodohkan",
+        fill_blank: "Isian Rumpang",
+        jumbled: "Susun Kata/Kalimat",
+        short: "Isian Singkat",
+        essay: "Essay",
+      };
+      const uniqueTypes = [...new Set(items.map((it) => typeLabelsMap[it?.type] || "").filter(Boolean))];
+      const typeSuffix = uniqueTypes.length > 0 ? uniqueTypes.join(" & ") : "Latihan Buku";
+
+      if (cleanTitle && !cleanTitle.startsWith("blk_")) {
+        return `Latihan ${exerciseIndex}: ${cleanTitle}`;
+      }
+      return `Latihan ${exerciseIndex} (${typeSuffix})`;
+    }
+
     async function buildGradeMetadataLookup() {
       try {
         const [uRes, cbtRes] = await Promise.all([
@@ -4950,12 +5266,21 @@
           gradeMetaLookup.units[String(u.id)] = u;
           let blocks = [];
           try {
-            blocks = Array.isArray(u.content_blocks) ? u.content_blocks : JSON.parse(u.content_blocks || "[]");
+            const rawBlocks = u.blocks ?? u.content_blocks ?? "[]";
+            blocks = Array.isArray(rawBlocks) ? rawBlocks : JSON.parse(rawBlocks || "[]");
           } catch (_) {}
+
+          let exerciseCounter = 0;
           blocks.forEach((b) => {
-            if (b.uid) {
+            const isExerciseBlock =
+              Array.isArray(b?.items) && b.items.length > 0 ||
+              ["exercise", "quiz", "worksheet", "latihan"].includes(String(b?.type || "").toLowerCase());
+            if (isExerciseBlock) exerciseCounter++;
+
+            if (b?.uid) {
+              const idxLabel = exerciseCounter > 0 ? exerciseCounter : 1;
               gradeMetaLookup.worksheets[String(b.uid)] = {
-                worksheetTitle: b.title || "Worksheet Latihan",
+                worksheetTitle: formatAutoWorksheetTitle(b, idxLabel),
                 unitNumber: u.unit_number,
                 unitTitle: u.title || "",
                 kelas: Number(u.kelas || 7),
@@ -5041,11 +5366,27 @@
           subHeader = cbtMeta?.scopeSummary || `Kelas ${rowKelas} — Kategori: ${cbtType}`;
         } else {
           const uNum = wsMeta?.unitNumber ?? g.materi_unit?.unit_number ?? "-";
-          const uTitle = wsMeta?.unitTitle || g.materi_unit?.title || "Materi Unit";
-          const wsTitle = wsMeta?.worksheetTitle || (exUid ? `Worksheet (${exUid})` : "Worksheet Latihan Buku");
+          const rawUTitle = String(wsMeta?.unitTitle || g.materi_unit?.title || "Materi Unit").trim();
+          // Hapus awalan "Unit X." atau "Unit X:" jika sudah tertulis di judul unit agar tidak dobel
+          const cleanUTitle = rawUTitle.replace(/^unit\s*\d+\s*[:.\-–]\s*/i, "").trim() || rawUTitle;
+
+          // Fallback cerdas dari g.materi_unit.blocks jika lookup belum terisi
+          let resolvedWsTitle = wsMeta?.worksheetTitle;
+          if (!resolvedWsTitle && Array.isArray(g.materi_unit?.blocks)) {
+            let exIdx = 0;
+            for (const blk of g.materi_unit.blocks) {
+              if ((Array.isArray(blk?.items) && blk.items.length > 0) || blk?.uid === exUid) exIdx++;
+              if (String(blk?.uid || "") === exUid) {
+                resolvedWsTitle = formatAutoWorksheetTitle(blk, exIdx || 1);
+                break;
+              }
+            }
+          }
+          const wsTitle = resolvedWsTitle || "Latihan Halaman Buku";
+
           groupKey = `ws_u${uNum}_${exUid || wsTitle}`;
           badgeLabel = `WORKSHEET • UNIT ${uNum}`;
-          mainHeader = `Unit ${uNum}: ${uTitle} — ${wsTitle}`;
+          mainHeader = `Unit ${uNum}: ${cleanUTitle} — ${wsTitle}`;
           subHeader = `Kelas ${rowKelas} • Latihan Halaman Buku`;
         }
 
@@ -5145,9 +5486,14 @@
                             <td class="p-3 text-center font-black text-emerald-700 text-sm">${r.final_score ?? r.auto_score ?? 0}</td>
                             <td class="p-3 text-slate-500">${dt}</td>
                             <td class="p-3 text-right">
-                              <button onclick="promptManualGrade('${r.id}', ${r.auto_score ?? 0})" class="px-2.5 py-1 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900 font-bold transition">
-                                ✏️ Input Nilai
-                              </button>
+                              <div class="inline-flex items-center justify-end gap-1.5">
+                                <button onclick="promptManualGrade('${r.id}', ${r.auto_score ?? 0})" class="px-2.5 py-1 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900 font-bold transition whitespace-nowrap">
+                                  ✏️ Input Nilai
+                                </button>
+                                <button onclick="confirmDeleteGrade('${r.id}', '${String(r.users?.full_name || "Siswa").replace(/'/g, "\\'")}')" class="px-2.5 py-1 rounded-lg bg-rose-100 hover:bg-rose-200 text-rose-800 font-bold transition whitespace-nowrap" title="Hapus jawaban agar siswa bisa mengerjakan ulang">
+                                  🗑️ Hapus
+                                </button>
+                              </div>
                             </td>
                           </tr>`;
                       })
@@ -5431,7 +5777,6 @@
       const kelas = record.users?.kelas || record.materi_unit?.kelas || "-";
       const unitTitle = record.materi_unit?.title || `Unit ${record.materi_unit?.unit_number || "-"}`;
       const answers = record.student_answers || {};
-      const currentFinal = record.final_score ?? record.auto_score ?? autoScore ?? 0;
 
       // Susun daftar item soal + jawaban siswa + kunci jawaban
       let reviewItems = [];
@@ -5490,7 +5835,6 @@
             };
           });
         } else {
-          // Fallback jika bank soal sudah dihapus/berubah
           const keys = Object.keys(answers);
           reviewItems = keys.map((k, idx) => ({
             no: Number(k) + 1 || idx + 1,
@@ -5504,24 +5848,72 @@
         }
       }
 
+      const totalSoal = reviewItems.length || 1;
+      const defaultPerItemWeight = Number((100 / totalSoal).toFixed(2));
+      const initialFinal = record.final_score ?? record.auto_score ?? autoScore ?? 0;
+
       const itemsHtml =
         reviewItems.length > 0
           ? reviewItems
-              .map((it) => {
-                const statusBadge = it.isAutoType
+              .map((it, idx) => {
+                // Untuk soal otomatis, langsung pasang skor default sesuai hasil Benar/Salah
+                const initItemScore = it.isAutoType ? (it.isCorrect ? defaultPerItemWeight : 0) : 0;
+                const initStatus = it.isAutoType ? (it.isCorrect ? "correct" : "wrong") : "ungraded";
+
+                const autoHintBadge = it.isAutoType
                   ? it.isCorrect
-                    ? `<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-extrabold">✅ Benar (Otomatis)</span>`
-                    : `<span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 text-[10px] font-extrabold">❌ Salah (Otomatis)</span>`
-                  : `<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-extrabold">✍️ Koreksi Guru (${it.typeLabel})</span>`;
+                    ? `<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-extrabold">Saran Sistem: Benar</span>`
+                    : `<span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 text-[10px] font-extrabold">Saran Sistem: Salah</span>`
+                  : `<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-extrabold">✍️ Koreksi Manual</span>`;
 
                 return `
-                  <div class="rounded-2xl border border-slate-200 bg-slate-50/70 p-3.5 sm:p-4 space-y-2.5">
+                  <div class="ev-review-card rounded-2xl border border-slate-200 bg-slate-50/70 p-3.5 sm:p-4 space-y-2.5" data-idx="${idx}">
                     <div class="flex flex-wrap items-center justify-between gap-2">
                       <div class="flex items-center gap-2">
                         <span class="w-6 h-6 rounded-lg bg-indigo-600 text-white text-xs font-black flex items-center justify-center">${it.no}</span>
                         <span class="text-[11px] font-extrabold text-slate-500 uppercase tracking-wide">${it.typeLabel}</span>
+                        ${autoHintBadge}
                       </div>
-                      ${statusBadge}
+
+                      <!-- Kontrol Centang Benar / Salah + Input Skor Per Soal -->
+                      <div class="flex flex-wrap items-center gap-1.5 bg-white px-2.5 py-1.5 rounded-xl border border-slate-200 shadow-xs">
+                        <button
+                          type="button"
+                          class="ev-mark-correct px-2.5 py-1 rounded-lg text-[11px] font-extrabold transition cursor-pointer ${
+                            initStatus === "correct"
+                              ? "bg-emerald-600 text-white shadow-xs"
+                              : "bg-slate-100 hover:bg-emerald-100 text-slate-700"
+                          }"
+                          data-idx="${idx}"
+                          title="Tandai Benar (Skor default: ${defaultPerItemWeight})"
+                        >
+                          ✅ Benar
+                        </button>
+                        <button
+                          type="button"
+                          class="ev-mark-wrong px-2.5 py-1 rounded-lg text-[11px] font-extrabold transition cursor-pointer ${
+                            initStatus === "wrong"
+                              ? "bg-rose-600 text-white shadow-xs"
+                              : "bg-slate-100 hover:bg-rose-100 text-slate-700"
+                          }"
+                          data-idx="${idx}"
+                          title="Tandai Salah (Skor: 0)"
+                        >
+                          ❌ Salah
+                        </button>
+                        <div class="flex items-center gap-1 pl-1.5 ml-1 border-l border-slate-200">
+                          <span class="text-[10px] font-bold text-slate-500">Skor:</span>
+                          <input
+                            type="number"
+                            step="0.5"
+                            min="0"
+                            max="100"
+                            value="${initItemScore}"
+                            data-idx="${idx}"
+                            class="ev-item-score w-16 px-1.5 py-1 rounded-lg border border-indigo-300 bg-indigo-50/40 text-xs font-black text-indigo-900 text-center focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                          />
+                        </div>
+                      </div>
                     </div>
 
                     <div class="text-xs sm:text-sm font-bold text-slate-800 leading-relaxed bg-white p-2.5 rounded-xl border border-slate-200/80">
@@ -5529,13 +5921,7 @@
                     </div>
 
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-                      <div class="rounded-xl border ${
-                        it.isAutoType
-                          ? it.isCorrect
-                            ? "border-emerald-200 bg-emerald-50/70"
-                            : "border-rose-200 bg-rose-50/70"
-                          : "border-blue-200 bg-blue-50/60"
-                      } p-3">
+                      <div class="rounded-xl border border-blue-200 bg-blue-50/60 p-3">
                         <div class="text-[10px] font-black uppercase tracking-wider text-slate-500 mb-1">👤 Jawaban Siswa</div>
                         <div class="text-xs sm:text-sm font-semibold text-slate-900 leading-relaxed break-words">
                           ${formatAnswerReadable(it.studentAns)}
@@ -5572,12 +5958,12 @@
             <button type="button" id="evCloseGradeModalBtn" class="w-8 h-8 rounded-xl bg-white/15 hover:bg-white/25 text-white font-black flex items-center justify-center shrink-0 cursor-pointer">✕</button>
           </div>
 
-          <!-- Ringkasan Skor Otomatis -->
+          <!-- Bar Info Bobot Per Soal -->
           <div class="px-5 py-2.5 bg-indigo-50/80 border-b border-indigo-100 flex flex-wrap items-center justify-between gap-2 text-xs shrink-0">
             <span class="font-bold text-slate-600">
-              Skor Otomatis Sistem: <strong class="text-indigo-700 text-sm">${record.auto_score ?? 0}</strong>
+              Jumlah Soal: <strong class="text-indigo-700">${reviewItems.length}</strong> • Bobot Default Benar: <strong class="text-emerald-700">${defaultPerItemWeight} poin/soal</strong>
             </span>
-            <span class="text-[11px] text-slate-500">Bandingkan jawaban siswa dengan kunci di bawah ini sebelum mengisi Nilai Akhir</span>
+            <span class="text-[11px] text-slate-500">Klik <b>Benar/Salah</b> atau ubah skor tiap soal — Nilai Akhir terhitung otomatis</span>
           </div>
 
           <!-- Daftar Soal Berdampingan -->
@@ -5587,7 +5973,7 @@
 
           <!-- Footer Input Nilai Akhir -->
           <div class="px-5 py-4 bg-slate-100 border-t border-slate-200 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 shrink-0">
-            <div class="flex items-center gap-3">
+            <div class="flex flex-wrap items-center gap-3">
               <label for="evFinalScoreInput" class="text-xs sm:text-sm font-black text-slate-700 whitespace-nowrap">
                 🎯 Nilai Akhir (0–100):
               </label>
@@ -5596,10 +5982,11 @@
                 id="evFinalScoreInput"
                 min="0"
                 max="100"
-                step="1"
-                value="${currentFinal}"
+                step="0.5"
+                value="${initialFinal}"
                 class="w-28 px-3 py-2 rounded-xl border-2 border-indigo-400 bg-white text-base font-black text-indigo-800 text-center focus:outline-none focus:ring-2 focus:ring-indigo-500"
               />
+              <span id="evLiveCalcHint" class="text-[11px] font-bold text-slate-500"></span>
             </div>
 
             <div class="flex items-center justify-end gap-2">
@@ -5616,15 +6003,75 @@
 
       document.body.appendChild(modal);
 
+      const scoreInput = document.getElementById("evFinalScoreInput");
+      const liveHint = document.getElementById("evLiveCalcHint");
+
+      function updateButtonVisuals(idx, state) {
+        const cBtn = modal.querySelector(`.ev-mark-correct[data-idx="${idx}"]`);
+        const wBtn = modal.querySelector(`.ev-mark-wrong[data-idx="${idx}"]`);
+        if (!cBtn || !wBtn) return;
+
+        cBtn.className = `ev-mark-correct px-2.5 py-1 rounded-lg text-[11px] font-extrabold transition cursor-pointer ${
+          state === "correct" ? "bg-emerald-600 text-white shadow-xs" : "bg-slate-100 hover:bg-emerald-100 text-slate-700"
+        }`;
+        wBtn.className = `ev-mark-wrong px-2.5 py-1 rounded-lg text-[11px] font-extrabold transition cursor-pointer ${
+          state === "wrong" ? "bg-rose-600 text-white shadow-xs" : "bg-slate-100 hover:bg-rose-100 text-slate-700"
+        }`;
+      }
+
+      function recalculateTotalFromItems() {
+        const itemInputs = Array.from(modal.querySelectorAll(".ev-item-score"));
+        if (itemInputs.length === 0) return;
+        const sum = itemInputs.reduce((acc, el) => acc + (parseFloat(el.value) || 0), 0);
+        const rounded = Math.min(100, Math.max(0, Math.round(sum)));
+        scoreInput.value = rounded;
+        if (liveHint) {
+          liveHint.textContent = `(Total rincian: ${Number(sum.toFixed(2))})`;
+        }
+      }
+
+      // Pasang event klik tombol Benar / Salah & input manual skor per soal
+      modal.querySelectorAll(".ev-mark-correct").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const idx = btn.getAttribute("data-idx");
+          const itemInput = modal.querySelector(`.ev-item-score[data-idx="${idx}"]`);
+          if (itemInput) itemInput.value = defaultPerItemWeight;
+          updateButtonVisuals(idx, "correct");
+          recalculateTotalFromItems();
+        });
+      });
+
+      modal.querySelectorAll(".ev-mark-wrong").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const idx = btn.getAttribute("data-idx");
+          const itemInput = modal.querySelector(`.ev-item-score[data-idx="${idx}"]`);
+          if (itemInput) itemInput.value = 0;
+          updateButtonVisuals(idx, "wrong");
+          recalculateTotalFromItems();
+        });
+      });
+
+      modal.querySelectorAll(".ev-item-score").forEach((inp) => {
+        inp.addEventListener("input", () => {
+          const idx = inp.getAttribute("data-idx");
+          const val = parseFloat(inp.value) || 0;
+          updateButtonVisuals(idx, val > 0 ? "correct" : "wrong");
+          recalculateTotalFromItems();
+        });
+      });
+
+      // Jika record belum pernah dikoreksi manual (manual_score masih null) & punya soal otomatis, sinkronkan tampilan awal
+      if (record.manual_score === null || record.manual_score === undefined) {
+        const hasAnyAuto = reviewItems.some((it) => it.isAutoType);
+        if (hasAnyAuto) recalculateTotalFromItems();
+      }
+
       const closeModal = () => modal.remove();
       document.getElementById("evCloseGradeModalBtn").onclick = closeModal;
       document.getElementById("evCancelGradeBtn").onclick = closeModal;
       modal.addEventListener("click", (e) => {
         if (e.target === modal) closeModal();
       });
-
-      const scoreInput = document.getElementById("evFinalScoreInput");
-      setTimeout(() => scoreInput?.focus(), 50);
 
       document.getElementById("evSaveGradeBtn").onclick = async function () {
         const rawVal = Number(scoreInput.value);
@@ -5633,16 +6080,72 @@
           scoreInput.focus();
           return;
         }
+        const itemScoresArr = Array.from(modal.querySelectorAll(".ev-item-score")).map(
+          (el) => Number(parseFloat(el.value) || 0)
+        );
+
         const btn = this;
         btn.disabled = true;
         btn.innerText = "⏳ Menyimpan...";
 
         await callBackend("eval-service", {
           action: "update_manual_grade",
-          payload: { id, manual_score: rawVal, final_score: rawVal },
+          payload: { id, manual_score: rawVal, final_score: rawVal, item_scores: itemScoresArr },
         });
 
         closeModal();
+        loadGrades();
+      };
+    }
+
+    function confirmDeleteGrade(id, studentName) {
+      const existing = document.getElementById("evDeleteGradeModal");
+      if (existing) existing.remove();
+
+      const modal = document.createElement("div");
+      modal.id = "evDeleteGradeModal";
+      modal.className = "fixed inset-0 z-[99999] flex items-center justify-center bg-slate-950/75 backdrop-blur-sm p-4";
+      modal.innerHTML = `
+        <div class="w-full max-w-sm rounded-3xl bg-white border border-slate-200 shadow-2xl overflow-hidden text-slate-800">
+          <div class="bg-gradient-to-r from-rose-600 to-red-600 px-6 py-4 flex items-center gap-3 text-white">
+            <div class="w-10 h-10 rounded-2xl bg-white/20 flex items-center justify-center text-lg font-black">🗑️</div>
+            <div>
+              <h3 class="text-sm font-black tracking-wide">Hapus Jawaban & Nilai</h3>
+              <p class="text-[11px] text-rose-100 font-medium">Reset Kesempatan Pengerjaan</p>
+            </div>
+          </div>
+          <div class="p-6">
+            <p class="text-xs sm:text-sm text-slate-600 leading-relaxed font-medium">
+              Yakin ingin menghapus data pengerjaan milik <strong class="text-slate-900">${studentName}</strong>? Setelah dihapus, siswa ini dapat mengerjakan dan mengirim ulang latihan/ujian tersebut.
+            </p>
+            <div class="mt-6 flex items-center justify-end gap-2.5">
+              <button type="button" id="evCancelDelGradeBtn" class="px-4 py-2.5 rounded-xl border border-slate-300 bg-slate-50 hover:bg-slate-100 text-xs font-extrabold text-slate-700 transition cursor-pointer">
+                Batal
+              </button>
+              <button type="button" id="evConfirmDelGradeBtn" class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-rose-600 to-red-600 hover:from-rose-700 hover:to-red-700 text-xs font-extrabold text-white shadow-md transition cursor-pointer">
+                Ya, Hapus
+              </button>
+            </div>
+          </div>
+        </div>
+      `;
+      document.body.appendChild(modal);
+
+      const closeDelModal = () => modal.remove();
+      document.getElementById("evCancelDelGradeBtn").onclick = closeDelModal;
+      modal.addEventListener("click", (e) => {
+        if (e.target === modal) closeDelModal();
+      });
+
+      document.getElementById("evConfirmDelGradeBtn").onclick = async function () {
+        const btn = this;
+        btn.disabled = true;
+        btn.innerText = "⏳ Menghapus...";
+        await callBackend("eval-service", {
+          action: "delete_grade",
+          payload: { id },
+        });
+        closeDelModal();
         loadGrades();
       };
     }
@@ -6135,7 +6638,7 @@
       if (!inp) return;
       const isPass = inp.type === "password";
       inp.type = isPass ? "text" : "password";
-      btn.innerText = isPass ? "🙈" : "👁️";
+      btn.innerText = isPass ? "🔒" : "👁️";
     }
 
     function showAuthError(msg) {
