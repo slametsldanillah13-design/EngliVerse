@@ -2578,18 +2578,44 @@
       // Batasi agar tetap berada dalam rentang suara manusia yang nyaman
       dynamicPitch = Math.min(1.25, Math.max(0.82, dynamicPitch));
 
-      const utter = new SpeechSynthesisUtterance(spokenText);
+      // Simpan referensi utterance di window agar tidak terhapus Garbage Collector di browser HP
+      window._currentTtsUtterance = new SpeechSynthesisUtterance(spokenText);
+      const utter = window._currentTtsUtterance;
       utter.lang = "en-US";
+      utter.volume = 1.0;
       utter.rate = hasSpellingPattern
         ? (speechSpeedMode === "slow" ? 0.48 : 0.80)
         : dynamicRate;
       utter.pitch = dynamicPitch;
-      if (voice) utter.voice = voice;
+
+      // Di HP Android/iOS, hanya pasang voice jika benar-benar terdaftar di getVoices() berbahasa Inggris
+      const availableVoices = (window.speechSynthesis.getVoices && window.speechSynthesis.getVoices()) || [];
+      if (voice && availableVoices.some((v) => v.voiceURI === voice.voiceURI && /^en/i.test(v.lang || ""))) {
+        utter.voice = voice;
+      } else {
+        const fallbackEnVoice = availableVoices.find((v) => /^en[-_](US|GB)/i.test(v.lang || "")) || availableVoices.find((v) => /^en/i.test(v.lang || ""));
+        if (fallbackEnVoice) utter.voice = fallbackEnVoice;
+      }
 
       let boundaryTriggered = false;
       let fallbackTimer = null;
       let fallbackStarter = null;
+      let mobileWatchdog = null;
+      let isFinished = false;
       let currentIdx = -1;
+
+      function finishSentenceSafely() {
+        if (isFinished) return;
+        isFinished = true;
+        clearTimeout(fallbackStarter);
+        clearInterval(fallbackTimer);
+        clearTimeout(mobileWatchdog);
+        if (token !== activeAudioCancelToken) return;
+        setHighlightIndex(wordMap.length - 1);
+        setTimeout(() => {
+          if (token === activeAudioCancelToken) onComplete();
+        }, sentenceObj.pauseMs);
+      }
 
       function setHighlightIndex(nextIdx) {
         if (nextIdx <= currentIdx || nextIdx >= wordMap.length) return;
@@ -2597,6 +2623,15 @@
         scopeSpans.forEach((s) => s.classList.remove("tts-active-word"));
         wordMap[currentIdx].el.classList.add("tts-active-word");
       }
+
+      // Watchdog khusus browser HP jika engine TTS Android lupa menembakkan event onend
+      const estDurationMs = Math.max(2500, (spokenText.length * 95) / Math.max(0.5, utter.rate) + 1800);
+      mobileWatchdog = setTimeout(() => {
+        if (!isFinished && token === activeAudioCancelToken) {
+          try { window.speechSynthesis.cancel(); } catch (_) {}
+          finishSentenceSafely();
+        }
+      }, estDurationMs);
 
       /// Baru aktifkan timer simulasi jika setelah 420ms suara mulai ternyata browser tidak mendukung onboundary
       utter.onstart = () => {
@@ -2655,21 +2690,21 @@
       };
 
       utter.onend = () => {
-        clearTimeout(fallbackStarter);
-        clearInterval(fallbackTimer);
-        if (token !== activeAudioCancelToken) return;
-        setHighlightIndex(wordMap.length - 1);
-        setTimeout(() => {
-          if (token === activeAudioCancelToken) onComplete();
-        }, sentenceObj.pauseMs);
+        finishSentenceSafely();
       };
 
       utter.onerror = () => {
         clearTimeout(fallbackStarter);
         clearInterval(fallbackTimer);
-        clearAllWordHighlights();
+        clearTimeout(mobileWatchdog);
+        if (token === activeAudioCancelToken && !isFinished) {
+          finishSentenceSafely();
+        } else {
+          clearAllWordHighlights();
+        }
       };
 
+      try { window.speechSynthesis.resume(); } catch (_) {}
       window.speechSynthesis.speak(utter);
     }
 
@@ -2707,7 +2742,7 @@
         );
       }
 
-      setTimeout(playNextSentence, 40);
+      playNextSentence();
     }
 
     // 4. Pembacaan Dialog Multi-Suara & Narrator
@@ -2762,7 +2797,7 @@
         playTurnSentence();
       }
 
-      setTimeout(playNextTurn, 40);
+      playNextTurn();
     }
 
     // Helper: Bilah kontrol audio standar yang muncul di setiap jenis teks buku (SVG EdTech)
