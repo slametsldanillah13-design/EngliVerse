@@ -2,6 +2,9 @@
 <html lang="id">
 <head>
   <meta charset="UTF-8" />
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+  <meta http-equiv="Pragma" content="no-cache" />
+  <meta http-equiv="Expires" content="0" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -2592,16 +2595,7 @@
         : dynamicRate;
       utter.pitch = dynamicPitch;
 
-      const isMobileDevice = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || "");
-      const availableVoices = (window.speechSynthesis.getVoices && window.speechSynthesis.getVoices()) || [];
-      if (!isMobileDevice) {
-        if (voice && availableVoices.some((v) => v.voiceURI === voice.voiceURI && /^en/i.test(v.lang || ""))) {
-          utter.voice = voice;
-        }
-      } else {
-        const googleEnVoice = availableVoices.find((v) => /google/i.test(v.name || "") && /^en[-_](US|GB)/i.test(v.lang || ""));
-        if (googleEnVoice) utter.voice = googleEnVoice;
-      }
+      if (voice) utter.voice = voice;
 
       let boundaryTriggered = false;
       let fallbackTimer = null;
@@ -2639,7 +2633,7 @@
         }
       }, estDurationMs);
 
-      /// Aktifkan timer terkalibrasi jika setelah 380ms suara mulai ternyata browser (HP) tidak mengirim onboundary
+      /// Baru aktifkan timer simulasi jika setelah 420ms suara mulai ternyata browser tidak mendukung onboundary
       utter.onstart = () => {
         if (token !== activeAudioCancelToken) return;
         setHighlightIndex(0);
@@ -2647,13 +2641,13 @@
         fallbackStarter = setTimeout(() => {
           if (token !== activeAudioCancelToken || boundaryTriggered) return;
           const totalWeight = wordMap.reduce((sum, w) => sum + w.weight, 0);
-          // Kalibrasi tempo ucap asli Android/iOS TTS (Normal ~0.84 -> ~56ms/char efektif, Pelan ~0.62 -> ~76ms/char)
+          // Hitung durasi aktual mengikuti utter.rate (misal 0.84 atau 0.62) + jeda tanda baca
           const effectiveRate = Math.max(0.45, utter.rate || 0.84);
-          const commaPauses = (sentenceObj.text.match(/[,;:]/g) || []).length * 140;
-          const baseMsPerChar = (isMobileDevice ? 54 : 60) / effectiveRate;
-          const estimatedTotalMs = Math.max(480, (totalWeight * baseMsPerChar) + commaPauses);
-          // Kompensasi waktu 380ms yang sudah berjalan sejak kata pertama mulai diucapkan
-          const startTime = performance.now() - 360;
+          const commaPauses = (sentenceObj.text.match(/[,;:]/g) || []).length * 160;
+          const baseMsPerChar = 68 / effectiveRate;
+          const estimatedTotalMs = Math.max(550, (totalWeight * baseMsPerChar) + commaPauses);
+          // Kompensasi waktu 420ms yang sudah berlalu sejak kata pertama diucapkan
+          const startTime = performance.now() - 420;
 
           fallbackTimer = setInterval(() => {
             if (token !== activeAudioCancelToken || boundaryTriggered) {
@@ -2661,7 +2655,7 @@
               return;
             }
             const elapsed = performance.now() - startTime;
-            const progress = Math.min(0.99, elapsed / estimatedTotalMs);
+            const progress = Math.min(0.98, elapsed / estimatedTotalMs);
             const targetWeight = progress * totalWeight;
 
             let acc = 0;
@@ -2672,38 +2666,25 @@
                 break;
               }
             }
-          }, 45);
-        }, 380);
+          }, 75);
+        }, 420);
       };
 
       utter.onboundary = (event) => {
         if (token !== activeAudioCancelToken) return;
-        if (event.name === "word" || typeof event.charIndex === "number") {
+        if (event.name === "word") {
           boundaryTriggered = true;
           clearTimeout(fallbackStarter);
           clearInterval(fallbackTimer);
 
-          const rawCharIdx = Number(event.charIndex || 0);
-          const lengthRatio = spokenText.length > 0 ? sentenceObj.text.length / spokenText.length : 1;
-          const mappedCharIdx = hasSpellingPattern ? Math.round(rawCharIdx * lengthRatio) : rawCharIdx;
-
-          // Cocokkan kata yang rentang [start, end]-nya paling tepat mencakup mappedCharIdx
-          let matchedIdx = -1;
-          for (let i = 0; i < wordMap.length; i++) {
-            if (mappedCharIdx >= wordMap[i].start - 1 && mappedCharIdx <= wordMap[i].end) {
-              matchedIdx = i;
+          const charIdx = event.charIndex;
+          // Cari kata pertama yang posisinya >= charIdx, hanya bergerak maju (i >= currentIdx)
+          const startSearch = Math.max(0, currentIdx);
+          for (let i = startSearch; i < wordMap.length; i++) {
+            if (charIdx <= wordMap[i].end) {
+              setHighlightIndex(i);
               break;
             }
-            if (mappedCharIdx < wordMap[i].start) {
-              matchedIdx = i;
-              break;
-            }
-          }
-          if (matchedIdx === -1 && wordMap.length > 0) {
-            matchedIdx = wordMap.length - 1;
-          }
-          if (matchedIdx >= 0) {
-            setHighlightIndex(matchedIdx);
           }
         }
       };
