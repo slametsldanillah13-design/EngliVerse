@@ -4200,6 +4200,11 @@
             Boolean(studentSub.needs_manual_grading) &&
             (studentSub.manual_score === null || studentSub.manual_score === undefined);
           const finalVal = studentSub.final_score ?? studentSub.auto_score ?? 0;
+          const wsModeBadge = buildWorkModeBadgeHtml(studentSub.work_mode, studentSub.group_members);
+          const groupMembersLine =
+            studentSub.work_mode === "kelompok" && Array.isArray(studentSub.group_members) && studentSub.group_members.length > 0
+              ? `<div class="w-full text-[11px] font-semibold text-indigo-900 bg-white/80 px-3 py-1.5 rounded-xl border border-indigo-200">👥 Anggota Kelompok: <span class="font-extrabold">${studentSub.group_members.join(", ")}</span></div>`
+              : "";
 
           studentScoreHeader = `
             <div class="mb-4 p-3.5 rounded-2xl border ${
@@ -4215,6 +4220,7 @@
                 }">
                   ${isWaiting ? "⏳ Menunggu Koreksi Guru" : `🎯 Nilai Kamu: ${finalVal}`}
                 </span>
+                ${wsModeBadge}
                 <span class="text-[11px] font-bold text-slate-600">
                   ${isWaiting ? "Jawaban sudah terkirim & terkunci" : "Latihan sudah dinilai"}
                 </span>
@@ -4227,6 +4233,68 @@
               >
                 ${isStudentAnsShown ? "🔼 Sembunyikan Jawaban Saya" : "👁️ Lihat Jawaban Saya"}
               </button>
+              ${groupMembersLine}
+            </div>
+          `;
+        } else if (currentRole === "siswa" && !isStudentSubmitted) {
+          const kelasVal = Number(currentUnitData?.kelas || document.getElementById("selectKelas")?.value || 7);
+          const modeState = window.worksheetWorkModeState?.[b.uid] || { mode: "individu", memberIds: [] };
+          const isKelompokMode = modeState.mode === "kelompok";
+          const wsTaskMeta = { unit_id: currentUnitData?.id, eval_type: "latihan_buku", exercise_uid: b.uid };
+          const wsTaskKey = `${kelasVal}_${wsTaskMeta.unit_id || ""}_latihan_buku_${b.uid}`;
+          const classmates = window.classmatesCacheByKelas?.[kelasVal] || [];
+          const doneUserIds = window.submittedUsersByTaskKey?.[wsTaskKey] || [];
+          const activeLockedIds = window.activeLockedUsersByTaskKey?.[wsTaskKey] || [];
+          const myIdent = getLoggedInStudentIdentity();
+
+          if (!Array.isArray(window.submittedUsersByTaskKey?.[wsTaskKey])) {
+            ensureClassmatesLoaded(kelasVal, wsTaskMeta).then(() => renderBlocks());
+          }
+
+          const memberCheckboxesHtml = classmates
+            .filter((s) => String(s.username || "") !== String(myIdent.username || "") && String(s.id || "") !== String(myIdent.user_id || ""))
+            .map((s) => {
+              const isAlreadyDone = doneUserIds.includes(String(s.id));
+              const isLockedInOtherGroup = !isAlreadyDone && activeLockedIds.includes(String(s.id));
+              const isDisabled = isAlreadyDone || isLockedInOtherGroup;
+              const checked = !isDisabled && (modeState.memberIds || []).includes(String(s.id)) ? "checked" : "";
+              const statusSuffix = isAlreadyDone
+                ? " (Sudah Selesai)"
+                : isLockedInOtherGroup
+                ? " (Di Kelompok Lain)"
+                : "";
+              return `<label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-xs font-bold ${
+                isDisabled
+                  ? "bg-slate-100 border-slate-200 text-slate-400 cursor-not-allowed line-through"
+                  : "bg-white border-indigo-200 text-slate-700 cursor-pointer hover:bg-indigo-50"
+              }" title="${isDisabled ? "Siswa ini sudah tercatat di kelompok lain atau sudah selesai" : ""}">
+                <input type="checkbox" ${checked} ${isDisabled ? "disabled" : ""} onchange="toggleWorksheetGroupMember('${b.uid}', '${s.id}', this.checked)" class="rounded text-indigo-600" />
+                <span>${s.full_name}${statusSuffix}</span>
+              </label>`;
+            })
+            .join("");
+
+          studentScoreHeader = `
+            <div class="mb-4 p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <span class="text-xs font-extrabold text-slate-700">📌 Mode Pengerjaan:</span>
+                <div class="inline-flex rounded-xl bg-white p-1 border border-slate-200 gap-1">
+                  <button type="button" onclick="setWorksheetWorkMode('${b.uid}', 'individu')" class="px-3 py-1 rounded-lg text-xs font-extrabold transition ${
+                    !isKelompokMode ? "bg-indigo-600 text-white" : "text-slate-600 hover:bg-slate-100"
+                  }">👤 Individu</button>
+                  <button type="button" onclick="setWorksheetWorkMode('${b.uid}', 'kelompok')" class="px-3 py-1 rounded-lg text-xs font-extrabold transition ${
+                    isKelompokMode ? "bg-indigo-600 text-white" : "text-slate-600 hover:bg-slate-100"
+                  }">👥 Kelompok</button>
+                </div>
+              </div>
+              ${
+                isKelompokMode
+                  ? `<div class="pt-2 border-t border-slate-200 space-y-1.5">
+                      <p class="text-[11px] font-bold text-indigo-800">Centang anggota kelompokmu (nilai & status selesai otomatis dibagikan ke akun masing-masing):</p>
+                      <div class="flex flex-wrap gap-1.5 max-h-36 overflow-y-auto">${memberCheckboxesHtml || '<span class="text-xs text-slate-400 italic">Memuat daftar teman sekelas...</span>'}</div>
+                    </div>`
+                  : ""
+              }
             </div>
           `;
         }
@@ -4542,6 +4610,120 @@
 
     window.studentMySubmissionsMap = window.studentMySubmissionsMap || {};
     window.studentRevealMyAnswers = window.studentRevealMyAnswers || {};
+    window.classmatesCacheByKelas = window.classmatesCacheByKelas || {};
+    window.worksheetWorkModeState = window.worksheetWorkModeState || {};
+    window.cbtWorkModeState = window.cbtWorkModeState || { mode: "individu", memberIds: [] };
+
+    window.submittedUsersByTaskKey = window.submittedUsersByTaskKey || {};
+    window.activeLockedUsersByTaskKey = window.activeLockedUsersByTaskKey || {};
+
+    async function ensureClassmatesLoaded(kelasVal, taskMeta = {}, forceRefresh = false) {
+      const k = Number(kelasVal || document.getElementById("selectKelas")?.value || 7);
+      const taskKey = taskMeta.eval_type
+        ? `${k}_${taskMeta.unit_id || ""}_${taskMeta.eval_type}_${taskMeta.exercise_uid || ""}`
+        : `${k}`;
+
+      if (
+        !forceRefresh &&
+        Array.isArray(window.classmatesCacheByKelas[k]) &&
+        Array.isArray(window.submittedUsersByTaskKey[taskKey])
+      ) {
+        return {
+          students: window.classmatesCacheByKelas[k],
+          submittedIds: window.submittedUsersByTaskKey[taskKey],
+          activeLockedIds: window.activeLockedUsersByTaskKey[taskKey] || [],
+        };
+      }
+
+      try {
+        const ident = getLoggedInStudentIdentity();
+        const res = await callBackend("eval-service", {
+          action: "get_classmates",
+          payload: { kelas: k, ...taskMeta, ...ident },
+        });
+        window.classmatesCacheByKelas[k] = Array.isArray(res?.data) ? res.data : [];
+        window.submittedUsersByTaskKey[taskKey] = Array.isArray(res?.submitted_user_ids) ? res.submitted_user_ids : [];
+        window.activeLockedUsersByTaskKey[taskKey] = Array.isArray(res?.active_locked_user_ids) ? res.active_locked_user_ids : [];
+
+        if (taskMeta.eval_type === "latihan_buku" && taskMeta.exercise_uid && Array.isArray(res?.my_saved_member_ids) && res.my_saved_member_ids.length > 0) {
+          window.worksheetWorkModeState[taskMeta.exercise_uid] = {
+            mode: "kelompok",
+            memberIds: res.my_saved_member_ids,
+          };
+        } else if (taskMeta.eval_type === "cbt" && Array.isArray(res?.my_saved_member_ids) && res.my_saved_member_ids.length > 0) {
+          window.cbtWorkModeState = {
+            mode: "kelompok",
+            memberIds: res.my_saved_member_ids,
+          };
+        }
+      } catch (_) {
+        window.classmatesCacheByKelas[k] = window.classmatesCacheByKelas[k] || [];
+        window.submittedUsersByTaskKey[taskKey] = [];
+        window.activeLockedUsersByTaskKey[taskKey] = [];
+      }
+
+      return {
+        students: window.classmatesCacheByKelas[k],
+        submittedIds: window.submittedUsersByTaskKey[taskKey],
+        activeLockedIds: window.activeLockedUsersByTaskKey[taskKey],
+      };
+    }
+
+    async function setWorksheetWorkMode(exUid, mode) {
+      window.worksheetWorkModeState[exUid] = window.worksheetWorkModeState[exUid] || { mode: "individu", memberIds: [] };
+      window.worksheetWorkModeState[exUid].mode = mode;
+      const kelasVal = Number(currentUnitData?.kelas || document.getElementById("selectKelas")?.value || 7);
+      const taskMeta = { unit_id: currentUnitData?.id, eval_type: "latihan_buku", exercise_uid: exUid };
+
+      if (mode === "individu") {
+        window.worksheetWorkModeState[exUid].memberIds = [];
+        const ident = getLoggedInStudentIdentity();
+        await callBackend("eval-service", {
+          action: "sync_group_members",
+          payload: { ...taskMeta, mode: "individu", member_ids: [], ...ident },
+        });
+      }
+      await ensureClassmatesLoaded(kelasVal, taskMeta, true);
+      renderBlocks();
+    }
+
+    async function toggleWorksheetGroupMember(exUid, memberId, checked) {
+      window.worksheetWorkModeState[exUid] = window.worksheetWorkModeState[exUid] || { mode: "kelompok", memberIds: [] };
+      const set = new Set(window.worksheetWorkModeState[exUid].memberIds || []);
+      if (checked) set.add(String(memberId));
+      else set.delete(String(memberId));
+
+      const nextMembers = Array.from(set);
+      const kelasVal = Number(currentUnitData?.kelas || document.getElementById("selectKelas")?.value || 7);
+      const taskMeta = { unit_id: currentUnitData?.id, eval_type: "latihan_buku", exercise_uid: exUid };
+      const ident = getLoggedInStudentIdentity();
+
+      const res = await callBackend("eval-service", {
+        action: "sync_group_members",
+        payload: { ...taskMeta, mode: "kelompok", member_ids: nextMembers, ...ident },
+      });
+
+      if (res?.conflict) {
+        alert(res.message || "Siswa tersebut sudah dipilih oleh kelompok lain.");
+        await ensureClassmatesLoaded(kelasVal, taskMeta, true);
+        renderBlocks();
+        return;
+      }
+
+      window.worksheetWorkModeState[exUid].memberIds = nextMembers;
+      await ensureClassmatesLoaded(kelasVal, taskMeta, true);
+      renderBlocks();
+    }
+
+    function buildWorkModeBadgeHtml(workMode, groupMembers) {
+      const isKelompok = String(workMode || "").toLowerCase() === "kelompok";
+      const members = Array.isArray(groupMembers) ? groupMembers : [];
+      if (isKelompok) {
+        const memberTip = members.length > 0 ? ` title="Anggota: ${members.join(", ")}"` : "";
+        return `<span${memberTip} class="px-2.5 py-0.5 rounded-full text-[11px] font-black bg-indigo-100 text-indigo-800 border border-indigo-300 inline-flex items-center gap-1">👥 Kelompok${members.length > 0 ? ` (${members.length} org)` : ""}</span>`;
+      }
+      return `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-black bg-slate-100 text-slate-700 border border-slate-300 inline-flex items-center gap-1">👤 Individu</span>`;
+    }
 
     function getLoggedInStudentIdentity() {
       let username = "";
@@ -4625,6 +4807,7 @@
       const isWaiting = Boolean(cbtSub.needs_manual_grading) && (cbtSub.manual_score === null || cbtSub.manual_score === undefined);
       const scoreVal = cbtSub.final_score ?? cbtSub.auto_score ?? 0;
       const isShown = Boolean(window.studentRevealMyAnswers?.["cbt"]);
+      const cbtModeBadge = buildWorkModeBadgeHtml(cbtSub.work_mode, cbtSub.group_members);
 
       statusWrap.innerHTML = `
         <span class="px-3 py-1.5 rounded-xl border text-xs font-black inline-flex items-center gap-1.5 ${
@@ -4634,6 +4817,7 @@
         }">
           ${isWaiting ? "⏳ CBT Terkirim • Menunggu Koreksi Guru" : `🎯 Nilai CBT: ${scoreVal}`}
         </span>
+        ${cbtModeBadge}
         <button type="button" onclick="toggleStudentCbtReviewDrawer()" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold shadow-xs transition cursor-pointer">
           ${isShown ? "🔼 Sembunyikan Jawaban CBT" : "👁️ Lihat Jawaban CBT"}
         </button>
@@ -4731,10 +4915,24 @@
         answers[Number(el.dataset.idx)] = el.value;
       });
 
+      const modeState = window.worksheetWorkModeState?.[exUid] || { mode: "individu", memberIds: [] };
+      if (modeState.mode === "kelompok" && (!modeState.memberIds || modeState.memberIds.length === 0)) {
+        btn.disabled = false;
+        btn.innerText = "✅ Kumpulkan Jawaban Worksheet";
+        return alert("Pilih minimal 1 anggota kelompok terlebih dahulu, atau ganti mode pengerjaan ke Individu.");
+      }
+
       const ident = getLoggedInStudentIdentity();
       const res = await callBackend("eval-service", {
         action: "submit_latihan_buku",
-        payload: { unit_id: currentUnitData.id, exercise_uid: exUid, answers, ...ident },
+        payload: {
+          unit_id: currentUnitData.id,
+          exercise_uid: exUid,
+          answers,
+          work_mode: modeState.mode,
+          group_member_ids: modeState.memberIds || [],
+          ...ident,
+        },
       });
 
       btn.disabled = false;
@@ -4871,11 +5069,136 @@
       const tokenInp = document.getElementById("anbkTokenInput");
       if (tokenInp) tokenInp.value = "";
 
+      window.cbtWorkModeState = { mode: "individu", memberIds: [] };
+      const confirmScreen = document.getElementById("anbkConfirmScreen");
+      let cbtGroupBox = document.getElementById("anbkGroupSelectorBox");
+      if (confirmScreen && !anbkState.isPreview) {
+        if (!cbtGroupBox) {
+          cbtGroupBox = document.createElement("div");
+          cbtGroupBox.id = "anbkGroupSelectorBox";
+          cbtGroupBox.className = "mt-3 p-3.5 rounded-2xl bg-slate-50 border border-slate-200 text-left space-y-2";
+          const tokenInputEl = document.getElementById("anbkTokenInput");
+          if (tokenInputEl?.parentNode) {
+            tokenInputEl.parentNode.insertBefore(cbtGroupBox, tokenInputEl.nextSibling);
+          } else {
+            confirmScreen.appendChild(cbtGroupBox);
+          }
+        }
+        cbtGroupBox.classList.remove("hidden");
+        renderCbtGroupSelectorBox(kelasVal);
+      } else if (cbtGroupBox) {
+        cbtGroupBox.classList.add("hidden");
+      }
+
       document.getElementById("anbkConfirmScreen").classList.remove("hidden");
       document.getElementById("anbkExamWorkspace").classList.add("hidden");
       document.getElementById("anbkTimerBox").classList.add("hidden");
       document.getElementById("anbkHeaderParticipant").classList.add("hidden");
       document.getElementById("cbtStudentModal").classList.remove("hidden");
+    }
+
+    async function toggleCbtGroupMember(kelasVal, memberId, checked) {
+      const set = new Set(window.cbtWorkModeState?.memberIds || []);
+      if (checked) set.add(String(memberId));
+      else set.delete(String(memberId));
+      const nextMembers = Array.from(set);
+      const ident = getLoggedInStudentIdentity();
+
+      const res = await callBackend("eval-service", {
+        action: "sync_group_members",
+        payload: {
+          unit_id: currentUnitData?.id,
+          eval_type: "cbt",
+          mode: "kelompok",
+          member_ids: nextMembers,
+          ...ident,
+        },
+      });
+
+      if (res?.conflict) {
+        alert(res.message || "Siswa tersebut sudah dipilih oleh kelompok lain.");
+      } else {
+        window.cbtWorkModeState.memberIds = nextMembers;
+      }
+      await ensureClassmatesLoaded(kelasVal, { unit_id: currentUnitData?.id, eval_type: "cbt" }, true);
+      renderCbtGroupSelectorBox(kelasVal);
+    }
+
+    async function setCbtWorkMode(kelasVal, mode) {
+      window.cbtWorkModeState.mode = mode;
+      if (mode === "individu") {
+        window.cbtWorkModeState.memberIds = [];
+        const ident = getLoggedInStudentIdentity();
+        await callBackend("eval-service", {
+          action: "sync_group_members",
+          payload: {
+            unit_id: currentUnitData?.id,
+            eval_type: "cbt",
+            mode: "individu",
+            member_ids: [],
+            ...ident,
+          },
+        });
+      }
+      await ensureClassmatesLoaded(kelasVal, { unit_id: currentUnitData?.id, eval_type: "cbt" }, true);
+      renderCbtGroupSelectorBox(kelasVal);
+    }
+
+    async function renderCbtGroupSelectorBox(kelasVal) {
+      const box = document.getElementById("anbkGroupSelectorBox");
+      if (!box) return;
+      const isKelompok = window.cbtWorkModeState?.mode === "kelompok";
+      const {
+        students: classmates,
+        submittedIds: doneUserIds,
+        activeLockedIds: activeLockedIds,
+      } = await ensureClassmatesLoaded(
+        kelasVal,
+        { unit_id: currentUnitData?.id, eval_type: "cbt" },
+        true
+      );
+      const myIdent = getLoggedInStudentIdentity();
+
+      const checksHtml = classmates
+        .filter((s) => String(s.username || "") !== String(myIdent.username || "") && String(s.id || "") !== String(myIdent.user_id || ""))
+        .map((s) => {
+          const isAlreadyDone = doneUserIds.includes(String(s.id));
+          const isLockedInOtherGroup = !isAlreadyDone && activeLockedIds.includes(String(s.id));
+          const isDisabled = isAlreadyDone || isLockedInOtherGroup;
+          const checked = !isDisabled && (window.cbtWorkModeState.memberIds || []).includes(String(s.id)) ? "checked" : "";
+          const statusSuffix = isAlreadyDone
+            ? " (Sudah Selesai)"
+            : isLockedInOtherGroup
+            ? " (Di Kelompok Lain)"
+            : "";
+          return `<label class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-bold ${
+            isDisabled
+              ? "bg-slate-100 border-slate-200 text-slate-400 cursor-not-allowed line-through"
+              : "bg-white border-indigo-200 text-slate-700 cursor-pointer"
+          }" title="${isDisabled ? "Siswa ini sudah di kelompok lain atau sudah selesai CBT" : ""}">
+            <input type="checkbox" ${checked} ${isDisabled ? "disabled" : ""} onchange="toggleCbtGroupMember('${kelasVal}', '${s.id}', this.checked)" />
+            <span>${s.full_name}${statusSuffix}</span>
+          </label>`;
+        })
+        .join("");
+
+      box.innerHTML = `
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-xs font-extrabold text-slate-700">📌 Mode Pengerjaan CBT:</span>
+          <div class="inline-flex rounded-xl bg-white p-1 border border-slate-200 gap-1">
+            <button type="button" onclick="setCbtWorkMode('${kelasVal}', 'individu')" class="px-2.5 py-1 rounded-lg text-xs font-extrabold ${!isKelompok ? "bg-indigo-600 text-white" : "text-slate-600"}">👤 Individu</button>
+            <button type="button" onclick="setCbtWorkMode('${kelasVal}', 'kelompok')" class="px-2.5 py-1 rounded-lg text-xs font-extrabold ${isKelompok ? "bg-indigo-600 text-white" : "text-slate-600"}">👥 Kelompok</button>
+          </div>
+        </div>
+        ${
+          isKelompok
+            ? `<div class="pt-2 border-t border-slate-200 space-y-1.5">
+                <p class="text-[11px] font-bold text-indigo-800">Pilih anggota kelompok (langsung terkunci di database agar tidak terpilih kelompok lain):</p>
+                <div class="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto">${checksHtml || '<span class="text-xs text-slate-400 italic">Tidak ada daftar siswa.</span>'}</div>
+              </div>`
+            : ""
+        }
+      `;
     }
 
     async function startAnbkExamFromConfirm() {
@@ -5183,9 +5506,17 @@
 
       const answers = anbkState.answers.map((a) => a || "");
       const ident = getLoggedInStudentIdentity();
+      const cbtMode = window.cbtWorkModeState?.mode || "individu";
+      const cbtMembers = window.cbtWorkModeState?.memberIds || [];
       const res = await callBackend("eval-service", {
         action: "submit_cbt",
-        payload: { unit_id: currentUnitData.id, answers, ...ident },
+        payload: {
+          unit_id: currentUnitData.id,
+          answers,
+          work_mode: cbtMode,
+          group_member_ids: cbtMembers,
+          ...ident,
+        },
       });
 
       document.getElementById("cbtStudentModal").classList.add("hidden");
