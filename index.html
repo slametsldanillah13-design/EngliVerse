@@ -2407,13 +2407,11 @@
 
     function calibrateAndroidPitch(gender, basePitch) {
       if (!isAndroidLikeTTS()) return basePitch;
-      // Perlebar kontras nada khusus di Android (HP/IFP) sambil menjaga selisih unik tiap tokoh
+      // Jaga selisih halus agar tetap natural seperti manusia (hindari 0.72 atau 1.32 yang robotik)
       if (gender === "male") {
-        // Rentang desktop 0.86..1.00 dipetakan ke 0.75..0.88 (suara pria tegas & beda antar tokoh)
-        return Number(Math.max(0.72, Math.min(0.89, 0.75 + (basePitch - 0.86) * 0.9)).toFixed(2));
+        return Number(Math.max(0.88, Math.min(0.98, basePitch)).toFixed(2));
       } else {
-        // Rentang desktop 0.98..1.09 dipetakan ke 1.13..1.25 (suara wanita jelas & beda antar tokoh)
-        return Number(Math.max(1.12, Math.min(1.26, 1.13 + (basePitch - 0.98) * 1.05)).toFixed(2));
+        return Number(Math.max(1.03, Math.min(1.14, basePitch + 0.04)).toFixed(2));
       }
     }
 
@@ -2434,20 +2432,20 @@
       if (gender === "male") {
         const malePool = sorted.filter((v) => maleRegex.test(v.name) && !femaleRegex.test(v.name));
         if (malePool.length > 0) return malePool[slot % malePool.length];
-        // Khusus Android (HP/IFP) jika tidak ada nama karakter: pisahkan pria ke aksen Inggris (en-GB / en-AU)
+        // Di Android (Google TTS), en-US default adalah suara LAKI-LAKI
         if (isAndroidLikeTTS()) {
-          const ukAuVoices = sorted.filter((v) => /^en[-_](GB|AU)/i.test(v.lang || ""));
-          if (ukAuVoices.length > 0) return ukAuVoices[slot % ukAuVoices.length];
+          const usVoices = sorted.filter((v) => /^en[-_]US/i.test(v.lang || ""));
+          if (usVoices.length > 0) return usVoices[slot % usVoices.length];
         }
         const fallbackMale = sorted.filter((v) => !femaleRegex.test(v.name));
         return fallbackMale[slot % Math.max(1, fallbackMale.length)] || sorted[0] || null;
       } else {
         const femalePool = sorted.filter((v) => femaleRegex.test(v.name) && !maleRegex.test(v.name));
         if (femalePool.length > 0) return femalePool[slot % femalePool.length];
-        // Khusus Android (HP/IFP) jika tidak ada nama karakter: pisahkan wanita ke aksen Amerika (en-US)
+        // Di Android (Google TTS), en-GB / en-AU default adalah suara PEREMPUAN
         if (isAndroidLikeTTS()) {
-          const usVoices = sorted.filter((v) => /^en[-_]US/i.test(v.lang || ""));
-          if (usVoices.length > 0) return usVoices[slot % usVoices.length];
+          const ukAuVoices = sorted.filter((v) => /^en[-_](GB|AU)/i.test(v.lang || ""));
+          if (ukAuVoices.length > 0) return ukAuVoices[slot % ukAuVoices.length];
         }
         const fallbackFemale = sorted.filter((v) => !maleRegex.test(v.name));
         return fallbackFemale[slot % Math.max(1, fallbackFemale.length)] || sorted[0] || null;
@@ -2608,15 +2606,13 @@
         }
       }
 
-      // Batasi agar tetap berada dalam rentang suara manusia yang nyaman (izinkan 0.72 di Android)
-      const minPitchBound = isAndroidLikeTTS() ? 0.72 : 0.82;
-      const maxPitchBound = isAndroidLikeTTS() ? 1.32 : 1.25;
-      dynamicPitch = Math.min(maxPitchBound, Math.max(minPitchBound, dynamicPitch));
+      // Batasi agar tetap berada dalam rentang suara manusia yang nyaman & natural
+      dynamicPitch = Math.min(1.22, Math.max(0.84, dynamicPitch));
 
       // Simpan referensi utterance di window agar tidak terhapus Garbage Collector di browser HP
       window._currentTtsUtterance = new SpeechSynthesisUtterance(spokenText);
       const utter = window._currentTtsUtterance;
-      utter.lang = (voice && voice.lang) ? voice.lang : "en-US";
+      utter.lang = "en-US";
       utter.volume = 1.0;
       utter.rate = hasSpellingPattern
         ? (speechSpeedMode === "slow" ? 0.48 : 0.80)
@@ -2652,8 +2648,8 @@
         wordMap[currentIdx].el.classList.add("tts-active-word");
       }
 
-      // Watchdog khusus browser HP jika engine TTS Android lupa menembakkan event onend
-      const estDurationMs = Math.max(2500, (spokenText.length * 95) / Math.max(0.5, utter.rate) + 1800);
+      // Watchdog darurat dengan batas longgar agar tidak pernah memotong kalimat yang sedang dibaca
+      const estDurationMs = Math.max(5000, (spokenText.length * 145) / Math.max(0.45, utter.rate) + 3500);
       mobileWatchdog = setTimeout(() => {
         if (!isFinished && token === activeAudioCancelToken) {
           try { window.speechSynthesis.cancel(); } catch (_) {}
@@ -2661,21 +2657,30 @@
         }
       }, estDurationMs);
 
-      /// Baru aktifkan timer simulasi jika setelah 420ms suara mulai ternyata browser tidak mendukung onboundary
+      /// Aktifkan timer simulasi lebih cepat (260ms) dengan tempo terkalibrasi agar highlight tidak terlambat
       utter.onstart = () => {
         if (token !== activeAudioCancelToken) return;
         setHighlightIndex(0);
 
+        // Reset watchdog saat audio benar-benar mulai berbunyi
+        clearTimeout(mobileWatchdog);
+        mobileWatchdog = setTimeout(() => {
+          if (!isFinished && token === activeAudioCancelToken) {
+            try { window.speechSynthesis.cancel(); } catch (_) {}
+            finishSentenceSafely();
+          }
+        }, estDurationMs);
+
         fallbackStarter = setTimeout(() => {
           if (token !== activeAudioCancelToken || boundaryTriggered) return;
           const totalWeight = wordMap.reduce((sum, w) => sum + w.weight, 0);
-          // Hitung durasi aktual mengikuti utter.rate (misal 0.84 atau 0.62) + jeda tanda baca
+          // Kalibrasi tempo ucap agar highlight sejajar dengan ucapan (tidak tertinggal di belakang)
           const effectiveRate = Math.max(0.45, utter.rate || 0.84);
-          const commaPauses = (sentenceObj.text.match(/[,;:]/g) || []).length * 160;
-          const baseMsPerChar = 68 / effectiveRate;
-          const estimatedTotalMs = Math.max(550, (totalWeight * baseMsPerChar) + commaPauses);
-          // Kompensasi waktu 420ms yang sudah berlalu sejak kata pertama diucapkan
-          const startTime = performance.now() - 420;
+          const commaPauses = (sentenceObj.text.match(/[,;:]/g) || []).length * 120;
+          const baseMsPerChar = 56 / effectiveRate;
+          const estimatedTotalMs = Math.max(450, (totalWeight * baseMsPerChar) + commaPauses);
+          // Kompensasi penuh 260ms + sedikit lead-in 40ms agar sorotan tepat di kata yang diucapkan
+          const startTime = performance.now() - 300;
 
           fallbackTimer = setInterval(() => {
             if (token !== activeAudioCancelToken || boundaryTriggered) {
@@ -2683,7 +2688,7 @@
               return;
             }
             const elapsed = performance.now() - startTime;
-            const progress = Math.min(0.98, elapsed / estimatedTotalMs);
+            const progress = Math.min(0.99, elapsed / estimatedTotalMs);
             const targetWeight = progress * totalWeight;
 
             let acc = 0;
@@ -2694,8 +2699,8 @@
                 break;
               }
             }
-          }, 75);
-        }, 420);
+          }, 55);
+        }, 260);
       };
 
       utter.onboundary = (event) => {
