@@ -553,6 +553,7 @@
               <span class="book-title font-black text-white text-sm sm:text-base tracking-tight">EngliVerse</span>
               <span id="roleBadge" class="text-[9px] font-extrabold px-2 py-0.5 rounded-full bg-indigo-500/25 border border-indigo-400/30 text-indigo-200 uppercase">MODE GURU</span>
               <span id="studentFocusStatusBadge" class="hidden text-[9px] font-black px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 uppercase whitespace-nowrap">🏠 MODE PR / BEBAS</span>
+              <span id="studentViolationCounterBadge" class="hidden text-[9px] font-black px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/40 text-amber-200 uppercase whitespace-nowrap">⚠️ 0/3</span>
             </div>
             <p id="saveStatusText" class="text-[10px] text-emerald-400 font-medium truncate max-w-[140px] sm:max-w-none">Siap digunakan</p>
           </div>
@@ -8111,6 +8112,40 @@
           stuFocusBadge.classList.add("hidden");
         }
       }
+
+      const stuViolBadge = document.getElementById("studentViolationCounterBadge");
+      if (stuViolBadge && currentRole !== "siswa") {
+        stuViolBadge.classList.add("hidden");
+      }
+    }
+
+    function updateStudentViolationBadgeUI(violationObj) {
+      const badge = document.getElementById("studentViolationCounterBadge");
+      if (!badge) return;
+      if (currentRole !== "siswa") {
+        badge.classList.add("hidden");
+        return;
+      }
+      const count = Number(violationObj?.violation_count || 0);
+      const isLocked = Boolean(violationObj?.is_locked) || count >= 3;
+
+      // Tampilkan selalu saat Mode Fokus aktif, atau kapan saja jika siswa sudah punya catatan pelanggaran (> 0)
+      if (!isGlobalFocusMode && count === 0) {
+        badge.classList.add("hidden");
+        return;
+      }
+
+      badge.classList.remove("hidden");
+      if (isLocked) {
+        badge.className = "text-[9px] font-black px-2 py-0.5 rounded-full bg-rose-700 text-white border border-rose-300 uppercase whitespace-nowrap shadow-xs";
+        badge.innerText = `🚫 ${count}/3 TERKUNCI`;
+      } else if (count > 0) {
+        badge.className = "text-[9px] font-black px-2 py-0.5 rounded-full bg-amber-500 text-slate-950 border border-amber-200 uppercase whitespace-nowrap shadow-xs";
+        badge.innerText = `⚠️ PELANGGARAN ${count}/3`;
+      } else {
+        badge.className = "text-[9px] font-black px-2 py-0.5 rounded-full bg-slate-800 text-slate-200 border border-slate-600 uppercase whitespace-nowrap";
+        badge.innerText = `⚠️ 0/3`;
+      }
     }
 
     async function toggleGlobalFocusMode() {
@@ -8166,6 +8201,7 @@
 
         // Mode Siswa / Pratinjau Siswa
         const v = res.violation;
+        updateStudentViolationBadgeUI(v);
         if (v && v.is_locked) {
           disarmFocusGuards();
           showPermanentLockOverlay(v);
@@ -8314,6 +8350,7 @@
 
         if (res.success && res.data) {
           const v = res.data;
+          updateStudentViolationBadgeUI(v);
           if (v.is_locked || Number(v.violation_count) >= 3) {
             stopAwayEscalationTimer();
             document.getElementById("focusWarningOverlay")?.classList.add("hidden");
