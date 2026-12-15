@@ -543,19 +543,19 @@
     <header class="sticky top-0 z-40 bg-gradient-to-r from-slate-950 via-slate-900 to-indigo-950 border-b border-slate-800 text-white shadow-sm">
       <div class="w-full px-3 sm:px-4 md:px-6 min-h-14 py-2 sm:py-0 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 sm:gap-4">
         <!-- Kiri: Tombol Daftar Isi Mobile + Identitas Aplikasi -->
-        <div class="flex items-center gap-2 sm:gap-2.5 shrink-0 min-w-0">
+        <div class="flex items-center gap-2 sm:gap-2.5 flex-1 sm:flex-initial min-w-0">
           <button type="button" onclick="toggleTocSidebar()" class="lg:hidden w-9 h-9 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-white border border-slate-700 flex items-center justify-center shrink-0 transition" title="Buka Daftar Isi Bab">
             <i data-lucide="menu" class="w-4 h-4 text-indigo-300"></i>
           </button>
           <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-gradient-to-br from-indigo-500 to-blue-600 text-white flex items-center justify-center font-black text-xs sm:text-sm shadow-md shadow-indigo-950/60 shrink-0">EV</div>
-          <div class="leading-tight min-w-0">
-            <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+          <div class="leading-tight min-w-0 flex-1">
+            <div class="flex flex-wrap items-center gap-1 sm:gap-1.5">
               <span class="book-title font-black text-white text-sm sm:text-base tracking-tight">EngliVerse</span>
-              <span id="roleBadge" class="text-[9px] font-extrabold px-2 py-0.5 rounded-full bg-indigo-500/25 border border-indigo-400/30 text-indigo-200 uppercase">MODE GURU</span>
+              <span id="roleBadge" class="text-[9px] font-extrabold px-2 py-0.5 rounded-full bg-indigo-500/25 border border-indigo-400/30 text-indigo-200 uppercase whitespace-nowrap">MODE GURU</span>
               <span id="studentFocusStatusBadge" class="hidden text-[9px] font-black px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 uppercase whitespace-nowrap">🏠 MODE PR / BEBAS</span>
               <span id="studentViolationCounterBadge" class="hidden text-[9px] font-black px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/40 text-amber-200 uppercase whitespace-nowrap">⚠️ 0/3</span>
             </div>
-            <p id="saveStatusText" class="text-[10px] text-emerald-400 font-medium truncate max-w-[140px] sm:max-w-none">Siap digunakan</p>
+            <p id="saveStatusText" class="text-[10px] text-emerald-400 font-medium truncate max-w-full mt-0.5">Siap digunakan</p>
           </div>
         </div>
 
@@ -8138,10 +8138,10 @@
       badge.classList.remove("hidden");
       if (isLocked) {
         badge.className = "text-[9px] font-black px-2 py-0.5 rounded-full bg-rose-700 text-white border border-rose-300 uppercase whitespace-nowrap shadow-xs";
-        badge.innerText = `🚫 ${count}/3 TERKUNCI`;
+        badge.innerHTML = `<span class="sm:hidden">🚫 ${count}/3</span><span class="hidden sm:inline">🚫 ${count}/3 TERKUNCI</span>`;
       } else if (count > 0) {
         badge.className = "text-[9px] font-black px-2 py-0.5 rounded-full bg-amber-500 text-slate-950 border border-amber-200 uppercase whitespace-nowrap shadow-xs";
-        badge.innerText = `⚠️ PELANGGARAN ${count}/3`;
+        badge.innerHTML = `<span class="sm:hidden">⚠️ ${count}/3</span><span class="hidden sm:inline">⚠️ PELANGGARAN ${count}/3</span>`;
       } else {
         badge.className = "text-[9px] font-black px-2 py-0.5 rounded-full bg-slate-800 text-slate-200 border border-slate-600 uppercase whitespace-nowrap";
         badge.innerText = `⚠️ 0/3`;
