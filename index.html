@@ -593,43 +593,46 @@
 
     <!-- NAVIGASI TAB GURU + SAKELAR GLOBAL MODE FOKUS / MODE BEBAS -->
     <nav id="guruNav" class="sticky top-14 z-30 bg-slate-900 text-slate-300 border-b border-slate-800 shadow-sm">
-      <div class="w-full px-4 md:px-6 flex items-center justify-between gap-2 py-2 text-xs font-bold overflow-x-auto no-scrollbar">
-        <div class="flex items-center gap-1.5 shrink-0">
-          <button type="button" onclick="toggleTocSidebar()" id="btnToggleSidebar" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white border border-slate-700 inline-flex items-center gap-1.5 whitespace-nowrap transition" title="Tampilkan / Sembunyikan Daftar Isi Buku">
-            <i data-lucide="panel-left" class="w-4 h-4 text-indigo-400"></i>
-            <span>Daftar Isi</span>
+      <div class="w-full px-3 md:px-5 flex items-center justify-between gap-1.5 py-1.5 text-[11px] font-bold overflow-x-auto lg:overflow-visible no-scrollbar">
+        <div class="flex items-center gap-1 min-w-0">
+          <button type="button" onclick="toggleTocSidebar()" id="btnToggleSidebar" class="w-8 h-8 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-slate-200 hover:text-white border border-slate-700 inline-flex items-center justify-center shrink-0 transition" title="Tampilkan / Sembunyikan Daftar Isi Buku">
+            <i data-lucide="menu" class="w-4 h-4 text-indigo-300"></i>
           </button>
-          <div class="h-5 w-px bg-slate-700/80 shrink-0"></div>
-          <button onclick="switchGuruTab('materi')" id="tab-materi" class="guru-tab px-4 py-2 rounded-xl bg-indigo-600 text-white whitespace-nowrap inline-flex items-center gap-1.5">
-            <i data-lucide="book-open-check" class="w-4 h-4"></i>
-            <span>Halaman Buku & Latihan</span>
+          <div class="h-4 w-px bg-slate-700/80 mx-0.5 shrink-0"></div>
+          <button onclick="switchGuruTab('materi')" id="tab-materi" class="guru-tab px-2.5 py-1.5 rounded-xl bg-indigo-600 text-white whitespace-nowrap inline-flex items-center gap-1.5 transition">
+            <i data-lucide="book-open-check" class="w-3.5 h-3.5 shrink-0"></i>
+            <span>Buku & Latihan</span>
           </button>
-          <button onclick="switchGuruTab('kisikisi')" id="tab-kisikisi" class="guru-tab px-4 py-2 rounded-xl hover:bg-slate-800 whitespace-nowrap inline-flex items-center gap-1.5">
-            <i data-lucide="list-checks" class="w-4 h-4"></i>
-            <span>Kisi-Kisi Indikator</span>
+          <button onclick="switchGuruTab('kurikulum')" id="tab-kurikulum" class="guru-tab px-2.5 py-1.5 rounded-xl hover:bg-slate-800 whitespace-nowrap inline-flex items-center gap-1.5 transition">
+            <i data-lucide="folder-kanban" class="w-3.5 h-3.5 text-amber-300 shrink-0"></i>
+            <span>Kurikulum</span>
           </button>
-          <button onclick="switchGuruTab('cbt')" id="tab-cbt" class="guru-tab px-4 py-2 rounded-xl hover:bg-slate-800 whitespace-nowrap inline-flex items-center gap-1.5">
-            <i data-lucide="monitor-check" class="w-4 h-4"></i>
-            <span>Bank Soal & CBT</span>
+          <button onclick="switchGuruTab('kisikisi')" id="tab-kisikisi" class="guru-tab px-2.5 py-1.5 rounded-xl hover:bg-slate-800 whitespace-nowrap inline-flex items-center gap-1.5 transition">
+            <i data-lucide="list-checks" class="w-3.5 h-3.5 shrink-0"></i>
+            <span>Kisi-Kisi</span>
           </button>
-          <button onclick="switchGuruTab('nilai')" id="tab-nilai" class="guru-tab px-4 py-2 rounded-xl hover:bg-slate-800 whitespace-nowrap inline-flex items-center gap-1.5">
-            <i data-lucide="bar-chart-3" class="w-4 h-4"></i>
-            <span>Rekap & Koreksi Nilai</span>
+          <button onclick="switchGuruTab('cbt')" id="tab-cbt" class="guru-tab px-2.5 py-1.5 rounded-xl hover:bg-slate-800 whitespace-nowrap inline-flex items-center gap-1.5 transition">
+            <i data-lucide="monitor-check" class="w-3.5 h-3.5 shrink-0"></i>
+            <span>Soal & CBT</span>
           </button>
-          <button onclick="switchGuruTab('siswa')" id="tab-siswa" class="guru-tab px-4 py-2 rounded-xl hover:bg-slate-800 whitespace-nowrap inline-flex items-center gap-1.5">
-            <i data-lucide="users" class="w-4 h-4"></i>
+          <button onclick="switchGuruTab('nilai')" id="tab-nilai" class="guru-tab px-2.5 py-1.5 rounded-xl hover:bg-slate-800 whitespace-nowrap inline-flex items-center gap-1.5 transition">
+            <i data-lucide="bar-chart-3" class="w-3.5 h-3.5 shrink-0"></i>
+            <span>Rekap Nilai</span>
+          </button>
+          <button onclick="switchGuruTab('siswa')" id="tab-siswa" class="guru-tab px-2.5 py-1.5 rounded-xl hover:bg-slate-800 whitespace-nowrap inline-flex items-center gap-1.5 transition">
+            <i data-lucide="users" class="w-3.5 h-3.5 shrink-0"></i>
             <span>Akun Siswa</span>
           </button>
-          <button onclick="switchGuruTab('pelanggaran')" id="tab-pelanggaran" class="guru-tab px-4 py-2 rounded-xl hover:bg-slate-800 whitespace-nowrap inline-flex items-center gap-1.5">
-            <i data-lucide="shield-alert" class="w-4 h-4 text-rose-400"></i>
-            <span>Pelanggaran Fokus</span>
-            <span id="violationNavBadge" class="hidden px-2 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-black">0</span>
+          <button onclick="switchGuruTab('pelanggaran')" id="tab-pelanggaran" class="guru-tab px-2.5 py-1.5 rounded-xl hover:bg-slate-800 whitespace-nowrap inline-flex items-center gap-1.5 transition">
+            <i data-lucide="shield-alert" class="w-3.5 h-3.5 text-rose-400 shrink-0"></i>
+            <span>Pelanggaran</span>
+            <span id="violationNavBadge" class="hidden px-1.5 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-black">0</span>
           </button>
         </div>
 
         <!-- Sakelar Global Seluruh Aplikasi -->
-        <button id="btnGlobalFocusToggle" onclick="toggleGlobalFocusMode()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs shadow-sm flex items-center gap-1.5 transition whitespace-nowrap" title="Ubah mode pengawasan untuk seluruh aplikasi siswa">
-          <span>🏠 Mode Bebas / PR (Klik untuk Aktifkan Mode Fokus)</span>
+        <button id="btnGlobalFocusToggle" onclick="toggleGlobalFocusMode()" class="px-2.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-[11px] shadow-sm inline-flex items-center gap-1 transition whitespace-nowrap shrink-0" title="Ubah mode pengawasan untuk seluruh aplikasi siswa">
+          <span>🏠 Mode Bebas / PR (Klik untuk Mode Fokus)</span>
         </button>
       </div>
     </nav>
@@ -1301,6 +1304,62 @@
             </div>
           </div>
           <div id="violationsListContainer" class="space-y-3"></div>
+        </div>
+      </div>
+
+      <!-- PANEL 6: MASTER KURIKULUM, SILABUS & ARSIP UNIT -->
+      <div id="view-kurikulum" class="hidden space-y-6">
+        <div class="bg-white p-5 md:p-6 rounded-2xl border border-slate-200 shadow-sm space-y-5">
+          <!-- Header & Manajemen Profil Kurikulum (Versioning) -->
+          <div class="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 pb-4">
+            <div class="space-y-1 max-w-2xl">
+              <div class="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 text-[11px] font-extrabold">
+                <span>📚 MASTER SILABUS & VERSIONING</span>
+              </div>
+              <h2 class="text-lg md:text-xl font-black text-slate-900">Pengelola Kurikulum, Chapter, Unit & Arsip Materi</h2>
+              <p class="text-xs text-slate-600 leading-relaxed">
+                Ubah nama <b>Chapter</b>, <b>Judul Unit</b>, <b>Cakupan Materi AI Generator</b>, atau geser unit lama ke status <b>Arsip</b>. Materi di database <b>tidak pernah terhapus</b> sehingga bisa dipulihkan kapan saja, sementara siswa hanya melihat unit berstatus <b>Aktif</b>.
+              </p>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+              <button type="button" onclick="createNewCurriculumProfile()" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 text-xs font-extrabold transition">
+                ➕ Profil Kurikulum Baru
+              </button>
+              <button type="button" onclick="saveMasterCurriculumState()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow-sm transition">
+                💾 Simpan Perubahan Kurikulum
+              </button>
+            </div>
+          </div>
+
+          <!-- Bar Pemilih Profil Aktif & Filter Jenjang Kelas -->
+          <div class="grid grid-cols-1 md:grid-cols-12 gap-3 bg-slate-50 p-3.5 rounded-2xl border border-slate-200 items-end">
+            <div class="md:col-span-5">
+              <label class="block text-[10px] font-extrabold text-slate-500 uppercase mb-1">Profil Kurikulum Aktif (Ditampilkan ke Siswa)</label>
+              <div class="flex items-center gap-2">
+                <select id="kurikulumProfileSelect" onchange="switchCurriculumProfile(this.value)" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-extrabold text-slate-800"></select>
+                <button type="button" onclick="renameCurrentCurriculumProfile()" title="Ubah Nama Profil" class="px-2.5 py-2 rounded-xl bg-white hover:bg-slate-100 border border-slate-300 text-xs font-bold">✏️</button>
+              </div>
+            </div>
+
+            <div class="md:col-span-4">
+              <label class="block text-[10px] font-extrabold text-slate-500 uppercase mb-1">Pilih Jenjang Kelas</label>
+              <div class="grid grid-cols-3 gap-1.5 bg-white p-1 rounded-xl border border-slate-300">
+                <button type="button" onclick="selectKurikulumEditorKelas(7)" id="kurKelasBtn7" class="py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-black transition">Kelas 7</button>
+                <button type="button" onclick="selectKurikulumEditorKelas(8)" id="kurKelasBtn8" class="py-1.5 rounded-lg text-slate-700 hover:bg-slate-100 text-xs font-bold transition">Kelas 8</button>
+                <button type="button" onclick="selectKurikulumEditorKelas(9)" id="kurKelasBtn9" class="py-1.5 rounded-lg text-slate-700 hover:bg-slate-100 text-xs font-bold transition">Kelas 9</button>
+              </div>
+            </div>
+
+            <div class="md:col-span-3 flex justify-end">
+              <button type="button" onclick="addUnitToMasterCurriculum()" class="w-full md:w-auto px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold shadow-sm transition">
+                ➕ Tambah Unit Baru di Kelas Ini
+              </button>
+            </div>
+          </div>
+
+          <!-- Daftar Kartu Unit & Chapter pada Kelas Terpilih -->
+          <div id="masterKurikulumUnitList" class="space-y-3"></div>
         </div>
       </div>
     </main>
@@ -2963,6 +3022,7 @@
         }
       }
 
+      initMasterCurriculumStorage();
       populateUnitDropdown();
 
       if (savedSession && savedSession.unit !== undefined && savedSession.unit !== null) {
@@ -2972,6 +3032,242 @@
 
       onUnitChange();
     });
+
+    // =========================================================================
+    // MODUL MASTER KURIKULUM, VERSIONING PROFIL & ARSIP UNIT (NON-DESTRUCTIVE)
+    // =========================================================================
+    const MASTER_KURIKULUM_LS_KEY = "engliverse_master_kurikulum_v1";
+    let masterKurikulumState = null;
+    let selectedKurikulumEditorKelas = 7;
+
+    function cloneCurriculumMap(src) {
+      return JSON.parse(JSON.stringify(src || { 7: [], 8: [], 9: [] }));
+    }
+
+    function initMasterCurriculumStorage() {
+      if (!window._baseCurriculumSnapshot && typeof CURRICULUM_MAP !== "undefined") {
+        window._baseCurriculumSnapshot = cloneCurriculumMap(CURRICULUM_MAP);
+      }
+      try {
+        const raw = localStorage.getItem(MASTER_KURIKULUM_LS_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && parsed.profiles && parsed.activeProfileId) {
+            masterKurikulumState = parsed;
+            applyActiveCurriculumProfileToRuntime();
+            return;
+          }
+        }
+      } catch (e) {
+        console.warn("Gagal membaca cache Master Kurikulum:", e);
+      }
+
+      // Seed otomatis pertama kali dari CURRICULUM_MAP yang berlaku saat ini
+      const initialMap = cloneCurriculumMap(window._baseCurriculumSnapshot || CURRICULUM_MAP);
+      [7, 8, 9].forEach((k) => {
+        (initialMap[k] || []).forEach((u) => {
+          if (typeof u.archived !== "boolean") u.archived = false;
+        });
+      });
+
+      masterKurikulumState = {
+        activeProfileId: "kurmer-2026",
+        profiles: {
+          "kurmer-2026": {
+            id: "kurmer-2026",
+            name: "Kurikulum Merdeka — English for Nusantara (Parafrase)",
+            updatedAt: new Date().toISOString(),
+            map: initialMap,
+          },
+        },
+      };
+      applyActiveCurriculumProfileToRuntime();
+    }
+
+    function applyActiveCurriculumProfileToRuntime() {
+      if (!masterKurikulumState || typeof CURRICULUM_MAP === "undefined") return;
+      const activeProf = masterKurikulumState.profiles[masterKurikulumState.activeProfileId];
+      if (!activeProf || !activeProf.map) return;
+
+      [7, 8, 9].forEach((k) => {
+        const allUnits = Array.isArray(activeProf.map[k]) ? activeProf.map[k] : [];
+        // Untuk siswa: hanya tampilkan unit yang TIDAK diarsipkan. Untuk guru: tampilkan semua agar arsip tetap bisa diakses.
+        CURRICULUM_MAP[k] = currentRole === "siswa"
+          ? allUnits.filter((u) => !u.archived)
+          : allUnits.map((u) => ({
+              ...u,
+              title: u.archived ? `[ARSIP] ${u.title.replace(/^\[ARSIP\]\s*/i, "")}` : u.title.replace(/^\[ARSIP\]\s*/i, ""),
+            }));
+      });
+    }
+
+    function selectKurikulumEditorKelas(k) {
+      selectedKurikulumEditorKelas = Number(k);
+      [7, 8, 9].forEach((num) => {
+        const btn = document.getElementById(`kurKelasBtn${num}`);
+        if (!btn) return;
+        btn.className = num === selectedKurikulumEditorKelas
+          ? "py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-black transition"
+          : "py-1.5 rounded-lg text-slate-700 hover:bg-slate-100 text-xs font-bold transition";
+      });
+      renderMasterCurriculumEditor();
+    }
+
+    function renderMasterCurriculumEditor() {
+      if (!masterKurikulumState) initMasterCurriculumStorage();
+      const sel = document.getElementById("kurikulumProfileSelect");
+      if (sel) {
+        sel.innerHTML = Object.values(masterKurikulumState.profiles)
+          .map((p) => `<option value="${p.id}" ${p.id === masterKurikulumState.activeProfileId ? "selected" : ""}>${p.name}</option>`)
+          .join("");
+      }
+
+      const container = document.getElementById("masterKurikulumUnitList");
+      if (!container) return;
+
+      const activeProf = masterKurikulumState.profiles[masterKurikulumState.activeProfileId];
+      const units = activeProf?.map?.[selectedKurikulumEditorKelas] || [];
+
+      if (units.length === 0) {
+        container.innerHTML = `<div class="p-6 rounded-2xl border border-dashed border-slate-300 text-center text-xs text-slate-500">Belum ada unit pada Kelas ${selectedKurikulumEditorKelas}. Klik <b>Tambah Unit Baru</b> di atas.</div>`;
+        return;
+      }
+
+      container.innerHTML = units.map((u, idx) => {
+        const subtopicsText = (u.subtopics || []).map((s) => s.label || s).join("\n");
+        const isArchived = Boolean(u.archived);
+        return `
+          <div class="p-4 rounded-2xl border ${isArchived ? "bg-amber-50/60 border-amber-300" : "bg-white border-slate-200"} shadow-xs space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
+              <div class="flex items-center gap-2">
+                <span class="px-2.5 py-1 rounded-lg ${isArchived ? "bg-amber-200 text-amber-900" : "bg-indigo-100 text-indigo-800"} text-xs font-black">
+                  Unit ${u.num}
+                </span>
+                <span class="text-[11px] font-extrabold ${isArchived ? "text-amber-700" : "text-emerald-600"}">
+                  ${isArchived ? "📦 ARSIP (Tersembunyi dari Siswa, Data Aman)" : "✅ AKTIF (Tampil ke Siswa & AI Generator)"}
+                </span>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <button type="button" onclick="toggleArchiveMasterUnit(${idx})" class="px-3 py-1.5 rounded-xl text-[11px] font-extrabold border transition ${isArchived ? "bg-emerald-600 text-white border-emerald-600 hover:bg-emerald-700" : "bg-amber-100 text-amber-900 border-amber-300 hover:bg-amber-200"}">
+                  ${isArchived ? "♻️ Aktifkan Kembali" : "📦 Arsipkan Unit"}
+                </button>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-[10px] font-extrabold text-slate-500 uppercase mb-1">Nama Chapter (Parafrase Bab)</label>
+                <input type="text" value="${String(u.chapter || "").replace(/"/g, "&quot;")}" onchange="updateMasterUnitField(${idx}, 'chapter', this.value)" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold text-slate-800" />
+              </div>
+              <div>
+                <label class="block text-[10px] font-extrabold text-slate-500 uppercase mb-1">Judul Unit</label>
+                <input type="text" value="${String(u.title || "").replace(/^\[ARSIP\]\s*/i, "").replace(/"/g, "&quot;")}" onchange="updateMasterUnitField(${idx}, 'title', this.value)" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold text-slate-800" />
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-[10px] font-extrabold text-slate-500 uppercase mb-1">Cakupan Materi, Indikator & Aturan Tata Bahasa (Acuan AI Generator)</label>
+              <textarea rows="2" onchange="updateMasterUnitField(${idx}, 'essence', this.value)" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs text-slate-700">${u.essence || ""}</textarea>
+            </div>
+
+            <div>
+              <label class="block text-[10px] font-extrabold text-slate-500 uppercase mb-1">Daftar Subtopik (1 baris = 1 subtopik latihan)</label>
+              <textarea rows="3" onchange="updateMasterUnitSubtopics(${idx}, this.value)" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-mono text-slate-700">${subtopicsText}</textarea>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function updateMasterUnitField(idx, field, value) {
+      const prof = masterKurikulumState.profiles[masterKurikulumState.activeProfileId];
+      if (!prof?.map?.[selectedKurikulumEditorKelas]?.[idx]) return;
+      prof.map[selectedKurikulumEditorKelas][idx][field] = value.trim();
+    }
+
+    function updateMasterUnitSubtopics(idx, multilineText) {
+      const prof = masterKurikulumState.profiles[masterKurikulumState.activeProfileId];
+      const unit = prof?.map?.[selectedKurikulumEditorKelas]?.[idx];
+      if (!unit) return;
+      const lines = multilineText.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+      unit.subtopics = lines.map((label, i) => ({
+        id: (unit.subtopics?.[i]?.id) || `sub_${unit.num}_${i + 1}`,
+        label,
+      }));
+    }
+
+    function toggleArchiveMasterUnit(idx) {
+      const prof = masterKurikulumState.profiles[masterKurikulumState.activeProfileId];
+      const unit = prof?.map?.[selectedKurikulumEditorKelas]?.[idx];
+      if (!unit) return;
+      unit.archived = !unit.archived;
+      renderMasterCurriculumEditor();
+      saveMasterCurriculumState(false);
+    }
+
+    function addUnitToMasterCurriculum() {
+      const prof = masterKurikulumState.profiles[masterKurikulumState.activeProfileId];
+      const list = prof.map[selectedKurikulumEditorKelas] || [];
+      const maxNum = list.reduce((m, u) => Math.max(m, Number(u.num || 0)), 0);
+      const nextNum = maxNum + 1;
+      list.push({
+        num: nextNum,
+        chapter: `Chapter Baru`,
+        title: `Unit ${nextNum}: Topik Baru`,
+        essence: "Tuliskan cakupan materi, kosakata target, dan batasan grammar di sini.",
+        archived: false,
+        subtopics: [{ id: `sub_${nextNum}_1`, label: "Subtopik 1" }],
+      });
+      prof.map[selectedKurikulumEditorKelas] = list;
+      renderMasterCurriculumEditor();
+    }
+
+    function createNewCurriculumProfile() {
+      const name = prompt("Masukkan nama Profil Kurikulum baru (contoh: Kurikulum Nasional 2027):");
+      if (!name || !name.trim()) return;
+      const copyCurrent = confirm("Apakah Anda ingin menyalin struktur Chapter/Unit dari profil aktif sebagai titik awal? (Klik Cancel untuk mulai kosong)");
+      const id = "prof-" + Date.now();
+      const baseMap = copyCurrent
+        ? cloneCurriculumMap(masterKurikulumState.profiles[masterKurikulumState.activeProfileId].map)
+        : { 7: [], 8: [], 9: [] };
+      masterKurikulumState.profiles[id] = {
+        id,
+        name: name.trim(),
+        updatedAt: new Date().toISOString(),
+        map: baseMap,
+      };
+      masterKurikulumState.activeProfileId = id;
+      saveMasterCurriculumState(true);
+    }
+
+    function renameCurrentCurriculumProfile() {
+      const prof = masterKurikulumState.profiles[masterKurikulumState.activeProfileId];
+      if (!prof) return;
+      const nextName = prompt("Ubah nama profil kurikulum:", prof.name);
+      if (!nextName || !nextName.trim()) return;
+      prof.name = nextName.trim();
+      saveMasterCurriculumState(true);
+    }
+
+    function switchCurriculumProfile(profileId) {
+      if (!masterKurikulumState.profiles[profileId]) return;
+      masterKurikulumState.activeProfileId = profileId;
+      saveMasterCurriculumState(true);
+    }
+
+    function saveMasterCurriculumState(showToast = true) {
+      const prof = masterKurikulumState.profiles[masterKurikulumState.activeProfileId];
+      if (prof) prof.updatedAt = new Date().toISOString();
+      localStorage.setItem(MASTER_KURIKULUM_LS_KEY, JSON.stringify(masterKurikulumState));
+      applyActiveCurriculumProfileToRuntime();
+      renderMasterCurriculumEditor();
+      if (typeof populateUnitDropdown === "function") populateUnitDropdown();
+      if (typeof renderTocSidebar === "function") renderTocSidebar();
+      if (showToast) {
+        setSaveStatus("Kurikulum tersimpan & aktif", "ok");
+        alert("✅ Struktur Kurikulum & status Arsip berhasil disimpan! Semua perubahan langsung diterapkan pada Daftar Isi dan AI Generator tanpa menghapus materi lama di database.");
+      }
+    }
 
     function getSelectedUnitMeta() {
       const kelas = Number(document.getElementById("selectKelas").value);
@@ -3238,13 +3534,14 @@
       stopAllAudio();
       window._lastGuruTab = tab;
       saveLastSessionState();
-      ["materi", "kisikisi", "cbt", "nilai", "siswa", "pelanggaran"].forEach((t) => {
+      ["materi", "kurikulum", "kisikisi", "cbt", "nilai", "siswa", "pelanggaran"].forEach((t) => {
         document.getElementById(`view-${t}`)?.classList.add("hidden");
         document.getElementById(`tab-${t}`)?.classList.remove("bg-indigo-600", "text-white");
       });
       document.getElementById(`view-${tab}`)?.classList.remove("hidden");
       document.getElementById(`tab-${tab}`)?.classList.add("bg-indigo-600", "text-white");
 
+      if (tab === "kurikulum") renderMasterCurriculumEditor();
       if (tab === "kisikisi") loadKisiKisi();
       if (tab === "cbt") {
         loadKisiKisi(true);
@@ -8021,25 +8318,64 @@
       }
     }
 
-    // Listener Deteksi Pelanggaran Seketika (Tanpa Toleransi)
+    // =========================================================================
+    // DETEKSI PELANGGARAN SEKETIKA + TIMER ESKALASI 10 DETIK & ALARM GURU
+    // =========================================================================
+    let awayEscalationTimer = null;
+
+    function startAwayEscalationTimer(baseReason) {
+      if (awayEscalationTimer) return; // Timer 10 detik sudah berjalan
+      awayEscalationTimer = setInterval(() => {
+        const stillAway = document.hidden || !document.hasFocus();
+        if (!stillAway) {
+          stopAwayEscalationTimer();
+          return;
+        }
+        // Tambahkan +1 pelanggaran setiap 10 detik siswa tetap di luar aplikasi
+        triggerFocusViolation(`${baseReason} (masih berada di luar aplikasi > 10 detik)`);
+      }, 10000);
+    }
+
+    function stopAwayEscalationTimer() {
+      if (awayEscalationTimer) {
+        clearInterval(awayEscalationTimer);
+        awayEscalationTimer = null;
+      }
+    }
+
+    // Listener Deteksi Pelanggaran Seketika (1 detik keluar = langsung 1 pelanggaran, lalu +1 tiap 10 detik)
     document.addEventListener("visibilitychange", () => {
       if (document.hidden) {
-        triggerFocusViolation("Berpindah tab, membuka aplikasi lain, atau layar dimatikan/dikunci");
+        const reason = "Berpindah tab, membuka aplikasi lain, atau layar dimatikan/dikunci";
+        triggerFocusViolation(reason);
+        startAwayEscalationTimer(reason);
+      } else {
+        stopAwayEscalationTimer();
       }
     });
 
     window.addEventListener("blur", () => {
-      triggerFocusViolation("Kehilangan fokus layar (menarik notifikasi, Smart Panel, atau berpindah jendela)");
+      const reason = "Kehilangan fokus layar (menarik notifikasi, Smart Panel, atau berpindah jendela)";
+      triggerFocusViolation(reason);
+      startAwayEscalationTimer(reason);
     });
 
-    // Mode Fokus berjalan tanpa paksaan layar penuh; pantau perubahan mode dari guru secara real-time
+    window.addEventListener("focus", () => {
+      if (!document.hidden) {
+        stopAwayEscalationTimer();
+      }
+    });
+
+    // Mode Fokus berjalan tanpa paksaan layar penuh; pantau perubahan mode dari guru & alarm 3/3 secara real-time
     if (!window._realtimeFocusPollerStarted) {
       window._realtimeFocusPollerStarted = true;
       setInterval(() => {
         if (currentRole === "siswa") {
           syncFocusAndViolationsState();
+        } else if (currentRole === "guru") {
+          loadViolations(false);
         }
-      }, 3000);
+      }, 4000);
     }
 
     window.addEventListener("resize", () => {
@@ -8049,6 +8385,99 @@
         triggerFocusViolation("Mengaktifkan Split Screen / Floating Window / memperkecil layar");
       }
     });
+
+    // Alarm Suara & Modal Keras Khusus Guru Saat Siswa Mencapai 3/3 Pelanggaran (Terkunci)
+    const alertedLockedStudentKeys = new Set();
+    let guruLockPollInitialized = false;
+
+    function playGuruLockdownAlarm() {
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+        const now = ctx.currentTime;
+        // 3 bunyi sirine tegas (880Hz -> 660Hz -> 980Hz)
+        [
+          { freq: 880, start: 0, dur: 0.18 },
+          { freq: 660, start: 0.22, dur: 0.18 },
+          { freq: 980, start: 0.44, dur: 0.32 },
+        ].forEach((tone) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = "sawtooth";
+          osc.frequency.setValueAtTime(tone.freq, now + tone.start);
+          gain.gain.setValueAtTime(0.28, now + tone.start);
+          gain.gain.exponentialRampToValueAtTime(0.01, now + tone.start + tone.dur);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now + tone.start);
+          osc.stop(now + tone.start + tone.dur);
+        });
+      } catch (e) {
+        console.warn("Audio alarm guru diblokir autoplay browser:", e);
+      }
+    }
+
+    function showGuruLockdownAlertModal(lockedItems) {
+      if (!lockedItems || lockedItems.length === 0) return;
+      playGuruLockdownAlarm();
+
+      let modal = document.getElementById("evGuruLockdownAlertModal");
+      if (!modal) {
+        modal = document.createElement("div");
+        modal.id = "evGuruLockdownAlertModal";
+        modal.className = "fixed inset-0 z-[140] bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-4";
+        modal.innerHTML = `
+          <div class="bg-white rounded-3xl shadow-2xl border-4 border-rose-600 max-w-lg w-full overflow-hidden animate-bounce">
+            <div class="p-5 bg-gradient-to-r from-rose-700 via-red-600 to-rose-700 text-white flex items-center justify-between gap-3">
+              <div class="flex items-center gap-3">
+                <div class="w-12 h-12 rounded-2xl bg-white/20 flex items-center justify-center text-2xl shrink-0">🚨</div>
+                <div>
+                  <div class="text-[10px] font-black uppercase tracking-widest text-rose-100">PERINGATAN DISIPLIN KELAS</div>
+                  <h3 class="text-lg font-black tracking-tight">SISWA TERKUNCI (3/3 PELANGGARAN)</h3>
+                </div>
+              </div>
+              <button type="button" onclick="document.getElementById('evGuruLockdownAlertModal').classList.add('hidden')" class="w-8 h-8 rounded-xl bg-white/20 hover:bg-white/30 text-white font-black text-sm">✕</button>
+            </div>
+            <div class="p-5 space-y-4">
+              <p class="text-xs text-slate-600 font-semibold">
+                Siswa berikut telah melakukan <b>3x pelanggaran Mode Fokus</b> dan layarnya saat ini <b>TERKUNCI PERMANEN</b>:
+              </p>
+              <div id="evGuruLockdownStudentList" class="space-y-2 max-h-52 overflow-y-auto"></div>
+              <div class="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-slate-100">
+                <button type="button" onclick="document.getElementById('evGuruLockdownAlertModal').classList.add('hidden')" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-extrabold transition">
+                  Tutup Notifikasi
+                </button>
+                <button type="button" onclick="document.getElementById('evGuruLockdownAlertModal').classList.add('hidden'); switchGuruTab('pelanggaran');" class="px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold shadow-md transition">
+                  🛡️ Buka Panel Pelanggaran & Reset (2/3)
+                </button>
+              </div>
+            </div>
+          </div>
+        `;
+        document.body.appendChild(modal);
+      }
+
+      const listBox = document.getElementById("evGuruLockdownStudentList");
+      if (listBox) {
+        listBox.innerHTML = lockedItems
+          .map((it) => {
+            const lastLog = Array.isArray(it.logs) && it.logs.length > 0 ? it.logs[it.logs.length - 1] : null;
+            return `
+              <div class="p-3.5 rounded-2xl bg-rose-50 border-2 border-rose-300 flex items-center justify-between gap-3">
+                <div>
+                  <div class="font-black text-sm text-rose-950">${it.student_name} <span class="text-xs font-bold text-rose-700">(Kelas ${it.kelas})</span></div>
+                  <div class="text-[11px] text-rose-800 mt-0.5">${lastLog ? lastLog.reason : "3x keluar dari layar aplikasi"}</div>
+                </div>
+                <span class="px-2.5 py-1 rounded-lg bg-rose-600 text-white text-[11px] font-black shrink-0">3/3 LOCKED</span>
+              </div>
+            `;
+          })
+          .join("");
+      }
+
+      modal.classList.remove("hidden");
+    }
 
     // Panel Pemantau Pelanggaran Guru & Reset ke 2/3
     let lastKnownViolationCount = 0;
@@ -8072,6 +8501,24 @@
 
       const list = res.data || [];
       const totalEvents = list.reduce((acc, item) => acc + Number(item.violation_count || 0), 0);
+
+      // Cek siswa yang baru saja mencapai status TERKUNCI (3/3) untuk memicu alarm keras di layar guru
+      const lockedStudents = list.filter((it) => Boolean(it.is_locked));
+      const newlyLocked = [];
+      lockedStudents.forEach((it) => {
+        const key = `${it.id}_${it.violation_count}_${(it.logs || []).length}`;
+        if (!alertedLockedStudentKeys.has(key)) {
+          alertedLockedStudentKeys.add(key);
+          if (guruLockPollInitialized) {
+            newlyLocked.push(it);
+          }
+        }
+      });
+      guruLockPollInitialized = true;
+
+      if (newlyLocked.length > 0 && currentRole === "guru") {
+        showGuruLockdownAlertModal(newlyLocked);
+      }
 
       // Jika total kejadian berkurang (karena dihapus), sinkronkan ulang batas terakhir yang dilihat
       let seenTotal = getSeenViolationTotal();
